@@ -1,0 +1,139 @@
+namespace sounding
+@derive(std.Json)
+struct Profile {
+ name:str="Local", host:str="127.0.0.1", port:str="1883", client:str="sounding",
+ subs:Vec<str> = ["plant/#"], level:u64=1, retry:bool=true
+}
+fn address(p:Profile) -> Vec<u8> {
+ let port=std.num.parse_u64(p.port) ?? 0
+ let parts=(if p.host=="localhost" { "127.0.0.1" } else { p.host.clone() }).split(".")
+ if parts.len()!=4 || port==0 || port>65535 { return [] }
+ let b=std.bytes.Bytes.new()
+ b.push_byte(16)
+ b.push_byte(2)
+ b.push_u16_be(port.to_u16())
+ for s in parts {
+    let x=std.num.parse_u64(s) ?? 256
+    if x>255 { return [] }
+    b.push_byte(x.to_u8())
+ }
+ b.push_u64_be(0)
+ b.into_vec()
+}
+fn valid(p:Profile) -> bool {
+ if address(p).is_empty() || p.name.is_empty() || p.client.is_empty() || p.level>2 { return false }
+ for s in p.subs { if (try mqtt.check_filter(s)).is_err() { return false } }
+ true
+}
+struct Live {
+ p:Profile, fd:i32= -1, wanted:bool=false, due:u64=0, online:bool=false,
+ wire:mqtt.Client, buf:Vec<u8>, unsent:Vec<u8> = [], sent:u64=0,
+ status:str="Ready", count:u64=0, ack:u64=0,rxAt:u64=0,decoded:u64=0, elapsed:u64=0
+}
+fn client(p:Profile) -> mqtt.Client needs { Mac } fails { mqtt.Error } {
+ mqtt.Client.new(mqtt.Config {client_id:p.client.clone(),max_inflight:256},.Plaintext,ms())?
+}
+fn level(n:u64) -> mqtt.QoS { mqtt.QoS.from_level(n) ?? .AtMostOnce }
+fn watch(mut l:Live,filter:str,add:bool) needs { Mac } fails { mqtt.Error } {
+ if add {
+    let _=l.wire.subscribe([mqtt.Subscription { filter:filter.clone(),qos:level(l.p.level) }],ms())?
+ } else { let _=l.wire.unsubscribe([filter.clone()],ms())? }
+}
+fn stamp(l:Live,t:Tape) -> u64 needs { Mac } { l.elapsed+ms()-t.start }
+fn dropLink(mut l:Live,mut t:Tape,why:str) needs { Mac } {
+ if l.fd>=0 {
+    let _=Mac.close(l.fd)
+    l.fd= -1
+ }
+ if l.online {
+    let at=stamp(l,t)
+    acceptRow(mut t,Row {at,kind:DOWN,topic:why.clone()})
+ }
+ l.online=false
+ l.wanted=l.wanted && l.p.retry
+ l.status=if l.wanted { "$why · retrying" } else { why.clone() }
+ l.due=ms()+1000
+}
+fn dial(mut l:Live) needs { Mac,std.os.Libc } fails { mqtt.Error } {
+ l.wire=client(l.p)?
+ l.unsent.clear()
+ l.sent=0
+ l.fd=Mac.socket(2,1,0)
+ let one:Vec<u8> = [1,0,0,0]
+ if l.fd<0 || Mac.option(l.fd,65535,4130,one,4)!=0 || (try std.os.fcntl_nonblocking(l.fd,true)).is_err() {
+    fail mqtt.Error.new(.Misuse,"Socket error")
+ }
+ let _=Mac.connect(l.fd,address(l.p),16)
+ l.status="Connecting…"
+ l.due=ms()+5000
+}
+fn sendPending(mut l:Live) -> bool needs { Mac } {
+ if l.unsent.len()==l.sent && l.wire.has_output() {
+    l.unsent=l.wire.take_output()
+    l.sent=0
+ }
+ if l.unsent.len()>l.sent {
+    let n=Mac.write(l.fd,l.unsent[l.sent..l.unsent.len()])
+    if n<=0 { return false }
+    l.sent+=n.to_u64()
+ }
+ true
+}
+fn pump(mut l:Live,mut t:Tape) -> bool needs { Mac,std.os.Libc } fails { mqtt.Error } {
+ if !l.wanted { return false }
+ if l.fd<0 {
+    if ms()>=l.due { dial(mut l)? }
+    return false
+ }
+ if !l.online && ms()>l.due { dropLink(mut l,mut t,"Connection timeout"); return false }
+ l.wire.tick(ms())?
+ let until=ms()+6
+ let busy=false
+ loop {
+    let out=l.wire.has_output() || l.sent<l.unsent.len()
+    let poll=Poll {fd:l.fd,events:if out {5} else {1},ready:0}
+    if Mac.poll(mut poll,1,0)<=0 { break }
+    if poll.ready & 4 !=0 && !sendPending(mut l) { dropLink(mut l,mut t,"Write failed"); break }
+    if poll.ready & 1 ==0 {
+        if poll.ready & 56 !=0 { dropLink(mut l,mut t,"Connection lost") }
+        break
+    }
+    let n=Mac.read(l.fd,mut l.buf)
+    if n<=0 { dropLink(mut l,mut t,"Link closed"); break }
+    busy=true
+    if l.count<256 { l.rxAt=Mac.now(0)/1000 }
+    let now=ms()
+    l.wire.receive(l.buf[0..n.to_u64()],now)?
+    let at=l.elapsed+now-t.start
+    let batch=l.wire.take_events()
+    for e in move batch {
+        match move e {
+          .Connected(_) => {
+            l.online=true
+            l.status="Connected"
+            acceptRow(mut t,Row {at,kind:UP,topic:"${l.p.client} @ ${l.p.host}:${l.p.port}"})
+            for s in l.p.subs.clone() { watch(mut l,s,true)? }
+          }
+          .Subscribed {granted,..} => {
+            l.status=if granted[0].is_none() {"Subscription denied"} else {"Subscribed"}
+          }
+          .Unsubscribed(_) => l.status="Unsubscribed",
+          .Message(m) => {
+            l.count+=1
+            acceptRow(mut t,Row {at,kind:RX,topic:m.topic,body:m.payload,qos:m.qos.level(),retain:m.retain,dup:m.dup,id:m.id})
+          }
+          .Published(id) => { l.ack+=1; l.status="Acknowledged #$id" }
+        }
+    }
+    if l.count<=256 { l.decoded=Mac.now(0)/1000 }
+    if ms()>=until { break }
+ }
+ busy
+}
+fn publish(mut l:Live,mut t:Tape,topic:str,text:str,q:u64,retain:bool) needs { Mac } fails { mqtt.Error } {
+ if text.len()+topic.len()>1048500 { fail mqtt.Error.new(.TooLarge,"Message too large") }
+ let id=l.wire.publish(mqtt.Publish {topic:topic.clone(),payload:std.bytes.of_str(text),qos:level(q),retain},ms())?
+ let at=stamp(l,t)
+ acceptRow(mut t,Row {at,kind:TX,topic:topic.clone(),body:std.bytes.of_str(text),qos:q,retain,id})
+ l.status="Publish queued"
+}

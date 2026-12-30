@@ -1,0 +1,33 @@
+// Compare native releases under the same sampler. Keep separate from the
+// matched Desktop trials so no flag can silently replace the Electron app.
+namespace paired
+fn native(build:str,name:str,rate:str,probes:str,n:str) needs { std.sys.Process,std.sys.Stdio } fails { std.sys.IoError,std.sys.Nonzero } {
+ let bundle=if build=="before" {".lab/before/Sounding.app"} else {"Sounding.app"}
+ std.sys.Stdio.eprintln("native $name")
+ bench.launch(["env","BASE_APP=$bundle","GAP=80","node","lab/trial.mjs",name.clone(),"s",rate.clone(),probes.clone(),"10",n.clone()],"")?
+}
+pub fn main() fails { std.sys.IoError,std.sys.Nonzero } {
+ provide { std.sys.Host } {
+    let verify=std.os.args()[0]=="audit"
+    if !verify {
+        for build in ["before","after"] { native(build,"$build-warm","12000","4","10000")? }
+    }
+    let report:Vec<str> = [".lab/report"]
+    for mode in ["quiet","burst"] {
+        for i in 1..=3 {
+            let order=if i==2 {["after","before"]} else {["before","after"]}
+            for build in order {
+                let name="$build-$mode-$i"
+                report.push(name.clone())
+                if verify { bench.audit(name,"s",mode=="burst")? }
+                else if mode=="burst" { native(build,name,"0","0","1000000")? }
+                else { native(build,name,"12000","32","10000")? }
+            }
+            if verify {
+                bench.launch(["cmp",".lab/before-$mode-$i/witness",".lab/after-$mode-$i/witness"],"")?
+            }
+        }
+    }
+    if verify { bench.launch(report,"evidence/tuning/native.csv")? }
+ }
+}

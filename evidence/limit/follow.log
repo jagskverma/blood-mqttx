@@ -1,0 +1,15 @@
+check-0-rust direct warm rust 10000 sent 198 complete 66526
+check-0-batch direct warm batch 10000 sent 194 complete 11869
+check-0-blood direct warm blood 10000 sent 217 complete 6034
+check-1-rust origw tiny rust 1000000 sent 3268119 complete 6479727
+check-1-batch origw tiny batch 1000000 sent 3205373 complete 3428266
+check-1-blood origw tiny blood 1000000 sent 3481956 complete 3616924
+check-1-extended direct tiny blood 25000000 sent 6376281 complete 6401347
+check-2-batch origw tiny batch 1000000 sent 3225898 complete 3479061
+check-2-blood origw tiny blood 1000000 sent 3886462 complete 4058707
+check-2-rust origw tiny rust 1000000 sent 3515706 complete 8395951
+check-2-extended direct tiny blood 25000000 sent 6268181 complete 6287521
+check-3-blood origw tiny blood 1000000 sent 3448720 complete 3743812
+check-3-rust origw tiny rust 1000000 sent 3485683 complete 6385688
+check-3-batch origw tiny batch 1000000 sent 4103597 complete 4561607
+check-3-extended direct tiny blood 25000000 sent 6828205 complete 6846406

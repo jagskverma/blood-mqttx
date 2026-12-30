@@ -1,0 +1,12 @@
+1798575408: mosquitto version 2.0.22 starting
+1798575408: Config loaded from lab/headless.conf.
+1798575408: Opening ipv4 listen socket on port 28873.
+1798575408: mosquitto version 2.0.22 running
+1798575408: New connection from 127.0.0.1:55143 on port 28873.
+1798575408: New client connected from 127.0.0.1:55143 as desk (p2, c1, k60).
+1798575408: desk 1 /hfp/#
+1798575408: New connection from 127.0.0.1:55144 on port 28873.
+1798575408: New client connected from 127.0.0.1:55144 as source (p2, c1, k60).
+1798575409: Client source disconnected.
+1798575409: Client desk closed its connection.
+1798575409: mosquitto version 2.0.22 terminating

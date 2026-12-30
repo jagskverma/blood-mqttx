@@ -1,0 +1,852 @@
+diff -ruN app/bench.blood .lab/before/app/bench.blood
+--- app/bench.blood	2026-12-30 00:53:31
++++ .lab/before/app/bench.blood	2026-12-30 00:32:26
+@@ -1,19 +1,17 @@
+ namespace bench
+-pub fn launch(args:Vec<str>,out:str) needs { std.sys.Process } fails { std.sys.IoError,std.sys.Nonzero } {
++fn launch(args:Vec<str>,out:str) needs { std.sys.Process } fails { std.sys.IoError,std.sys.Nonzero } {
+  let cmd=std.sys.argv_command(args)
+  cmd.stdout=if out.is_empty() { .Inherit } else { .File{path:out.clone()} }
+  cmd.stderr=.Inherit
+  let _=std.sys.Process.run(cmd)?
+ }
+-fn trial(name:str,kind:str,mode:str) needs { std.sys.Process,std.sys.Stdio } fails { std.sys.IoError,std.sys.Nonzero } {
++fn trial(name:str,kind:str,large:bool) needs { std.sys.Process,std.sys.Stdio } fails { std.sys.IoError,std.sys.Nonzero } {
+  let args:Vec<str> = ["node","lab/trial.mjs",name.clone(),kind.clone(),"12000","8","10","1000","10000"]
+- if mode=="burst" {args=["node","lab/trial.mjs",name.clone(),kind.clone(),"0","0","10","1000000"]}
+- if mode=="quiet" {args=["node","lab/trial.mjs",name.clone(),kind.clone(),"12000","32","10","10000"]}
+- if mode=="large" { args.push("100000");args.push("1000000") }
++ if large { args.push("100000");args.push("1000000") }
+  std.sys.Stdio.eprintln("trial $name")
+  launch(args,"")?
+ }
+-pub fn audit(name:str,kind:str,large:bool) needs { std.sys.Process } fails { std.sys.IoError,std.sys.Nonzero } {
++fn audit(name:str,kind:str,large:bool) needs { std.sys.Process } fails { std.sys.IoError,std.sys.Nonzero } {
+  let dir=".lab/$name"
+  let n=if large {"1000000"} else {"10000"}
+  launch([".lab/verify",dir.clone(),n.clone(),"witness"],"evidence/$name-witness.json")?
+@@ -39,8 +37,8 @@
+         let kinds=if i%2==1 {["x","s"]} else {["s","x"]}
+         for kind in kinds {
+             let name="$label-$i-$kind"
+-            if mode.starts_with("audit") { audit(name,kind,large || mode.ends_with("burst"))? }
+-            else { trial(name,kind,mode)? }
++            if mode.starts_with("audit") { audit(name,kind,large)? }
++            else { trial(name,kind,large)? }
+         }
+     }
+  }
+diff -ruN app/live.blood .lab/before/app/live.blood
+--- app/live.blood	2026-12-30 00:40:50
++++ .lab/before/app/live.blood	2026-12-30 00:32:26
+@@ -28,7 +28,7 @@
+ struct Live {
+  p:Profile, fd:i32= -1, wanted:bool=false, due:u64=0, online:bool=false,
+  wire:mqtt.Client, buf:Vec<u8>, unsent:Vec<u8> = [], sent:u64=0,
+- status:str="Ready", count:u64=0, ack:u64=0,rxAt:u64=0,decoded:u64=0, elapsed:u64=0
++ status:str="Ready", count:u64=0, ack:u64=0, elapsed:u64=0
+ }
+ fn client(p:Profile) -> mqtt.Client needs { Mac } fails { mqtt.Error } {
+  mqtt.Client.new(mqtt.Config {client_id:p.client.clone(),max_inflight:256},.Plaintext,ms())?
+@@ -101,12 +101,11 @@
+     let n=Mac.read(l.fd,mut l.buf)
+     if n<=0 { dropLink(mut l,mut t,"Link closed"); break }
+     busy=true
+-    if l.count<256 { l.rxAt=Mac.now(0)/1000 }
+     let now=ms()
+     l.wire.receive(l.buf[0..n.to_u64()],now)?
+     let at=l.elapsed+now-t.start
+-    let batch=l.wire.take_events()
+-    for e in move batch {
++    loop {
++        let .Some(e)=l.wire.next_event() else { break }
+         match move e {
+           .Connected(_) => {
+             l.online=true
+@@ -125,7 +124,6 @@
+           .Published(id) => { l.ack+=1; l.status="Acknowledged #$id" }
+         }
+     }
+-    if l.count<=256 { l.decoded=Mac.now(0)/1000 }
+     if ms()>=until { break }
+  }
+  busy
+diff -ruN app/main.blood .lab/before/app/main.blood
+--- app/main.blood	2026-12-30 00:45:02
++++ .lab/before/app/main.blood	2026-12-30 00:32:26
+@@ -1,6 +1,6 @@
+ namespace sounding
+ struct View {
+- query:str="", limit:u64=0, tail:bool=true, indices:Vec<u64> = [], changed:bool=true, scan:u64=0, seen:u64=0, drawn:str="", progress:str="", transport:str="", pending:Vec<u64> = [], resume:u64=0, floor:u64=0
++ query:str="", limit:u64=0, tail:bool=true, indices:Vec<u64> = [], changed:bool=true, scan:u64=0, seen:u64=0, drawn:str="", pending:Vec<u64> = [], resume:u64=0, floor:u64=0
+ }
+ fn pad(s:str,n:u64) -> str {
+  let out=s[0..s.floor_char_boundary(std.num.min(s.len(),n))].clone()
+@@ -27,10 +27,10 @@
+ fn inspect(u:UI,r:Row) needs { Mac } {
+  put(u.detail,"+${r.at} ms  ·  ${r.topic}  ·  ID ${r.id}  ·  QoS ${r.qos}  ·  retain ${r.retain}  ·  DUP ${r.dup}  ·  ${r.body.len()} B  /  ${payload(r)}")
+ }
+-fn refresh(u:UI,mut v:View,mut t:Tape) needs { Mac } {
++fn refresh(u:UI,mut v:View,t:Tape) needs { Mac } {
+  let query=read(u.query)
+  if query!=v.query { v.query=query; v.changed=true; v.tail=true }
+- if v.tail { v.limit=t.count }
++ if v.tail { v.limit=t.offsets.len() }
+  // Continue a sparse search across frames, even if the tail keeps moving.
+  if v.changed || v.limit<v.seen || !v.tail && v.limit!=v.seen {
+     v.indices.clear()
+@@ -50,7 +50,7 @@
+  while v.scan>v.floor && v.indices.len()<12 {
+     v.scan-=1
+     if v.query.is_empty() { v.indices.push(v.scan); continue }
+-    let .Some(r)=fetch(mut t,v.scan) else { break }
++    let .Some(r)=fetch(t,v.scan) else { break }
+     if r.topic.contains(v.query) || payload(r).contains(v.query) {
+         v.indices.push(v.scan)
+     }
+@@ -63,14 +63,14 @@
+     v.pending.clear()
+     while v.scan>0 && v.indices.len()<12 && ms()<until {
+         v.scan-=1
+-        let .Some(r)=fetch(mut t,v.scan) else { break }
++        let .Some(r)=fetch(t,v.scan) else { break }
+         if v.query.is_empty() || r.topic.contains(v.query) || payload(r).contains(v.query) { v.indices.push(v.scan) }
+     }
+  }
+  for i in 0..12u64 {
+     let o=u.rows[11-i]
+     if i<v.indices.len() {
+-        if fetch(mut t,v.indices[i]) is .Some(r) { title(o,line(r)) }
++        if fetch(t,v.indices[i]) is .Some(r) { title(o,line(r)) }
+     } else { title(o,"") }
+  }
+ }
+@@ -138,11 +138,11 @@
+     v.tail=false
+     if !v.indices.is_empty() && v.indices[v.indices.len()-1]>0 { v.limit=v.indices[v.indices.len()-1] }
+  }
+- if hit(u.newer) { v.limit=std.num.min(v.limit+12,t.count); v.tail=v.limit==t.count }
++ if hit(u.newer) { v.limit=std.num.min(v.limit+12,t.offsets.len()); v.tail=v.limit==t.offsets.len() }
+  if hit(u.tail) { v.tail=true }
+  for i in 0..12u64 {
+     if hit(u.rows[11-i]) && i<v.indices.len() {
+-        if fetch(mut t,v.indices[i]) is .Some(r) { inspect(u,r) }
++        if fetch(t,v.indices[i]) is .Some(r) { inspect(u,r) }
+     }
+  }
+  if hit(u.speed) { d.speed=if d.speed==1 {4} else if d.speed==4 {32} else if d.speed==32 {1000} else {1}; title(u.speed,"${d.speed}×") }
+@@ -156,53 +156,37 @@
+         mqtt.check_filter(filter)?
+         d=Deck{speed:d.speed,filter}
+     }
+-    if step { d.running=false; advance(mut d,mut t,true,0) }
++    if step { d.running=false; advance(mut d,t,true,0) }
+     if play { d.running=!d.running }
+     v.tail=false
+     v.limit=d.cursor
+-    if d.cursor>0 { if fetch(mut t,d.cursor-1) is .Some(r) { inspect(u,r) } }
++    if d.cursor>0 { if fetch(t,d.cursor-1) is .Some(r) { inspect(u,r) } }
+  }
+ }
+-fn redraw(u:UI,l:Live,mut t:Tape,d:Deck,mut v:View) needs { Mac } {
+- // Live traffic changes only the counter and timeline. Do not invalidate
+- // the connection controls and replay surface on every packet batch.
+- let state="${l.wanted}|${l.online}|${l.status}|${std.text.join(l.p.subs,"\n")}"
+- if v.transport!=state {
+-    v.transport=state
+-    title(u.connect,if l.wanted {"Disconnect"} else {"Connect"})
+-    put(u.status,l.status)
+-    put(u.link,if l.online {"●   CONNECTED"} else if l.wanted {"◌   CONNECTING"} else {"○   OFFLINE"})
+-    put(u.subs,std.text.join(l.p.subs,"   ·   "))
++fn redraw(u:UI,l:Live,t:Tape,d:Deck,mut v:View) needs { Mac } {
++ let key="${l.wanted}|${l.online}|${l.status}|${l.count}|${t.size}|${t.full}|${t.skipped}|${d.now}|${d.cursor}|${d.running}|${std.text.join(l.p.subs," ")}"
++ if v.drawn!=key {
++ v.drawn=key
++ title(u.connect,if l.wanted {"Disconnect"} else {"Connect"})
++ put(u.status,l.status)
++ put(u.link,if l.online {"●   CONNECTED"} else if l.wanted {"◌   CONNECTING"} else {"○   OFFLINE"})
++ put(u.subs,std.text.join(l.p.subs,"   ·   "))
++ let state=if t.full {"STOPPED · ${t.skipped} missed"} else {"${t.size/1024} KiB / 128 MiB"}
++ put(u.count,"${l.count} received      /      ${t.offsets.len()} events      /      $state")
++ title(u.play,if d.running {"Pause"} else {"Play"})
++ let _=Mac.real(u.bar,Mac.sel(c"setDoubleValue:"),100.0*d.cursor.to_f64()/std.num.max(1u64,t.offsets.len()).to_f64())
++ put(u.info,"+${d.now} ms    /    ${d.cursor} events    /    ${d.sessions} sessions    /    ${d.delivered} routed    /    ${d.duplicates} DUP    /    ${d.retained.len()} retained    /    ${d.redelivered} restored")
++ if d.delivered>0 {
++    let msg=d.inbox[(d.delivered-1)%40]
++    if fetch(t,msg.source) is .Some(r) {
++        let mode=if msg.restored {"RESTORED"} else {"ROUTED"}
++        put(u.output,"$mode  +${msg.at} ms  ·  ${r.topic}  ·  ${pad(payload(r),70)}")
++    }
++ } else { put(u.output,"Disconnect before replay. Reset starts a fresh broker with the selected topics.") }
+  }
+- let stats="${l.count}|${t.size}|${t.full}|${t.skipped}"
+- if v.drawn!=stats {
+-    v.drawn=stats
+-    let space=if t.full {"STOPPED · ${t.skipped} missed"} else {"${t.size/1024} KiB / 128 MiB"}
+-    put(u.count,"${l.count} received      /      ${t.count} events      /      $space")
+- }
+- let clock="${d.now}|${d.cursor}|${d.running}|${if d.cursor==0 {0u64} else {t.count}}"
+- if v.progress!=clock {
+-    v.progress=clock
+-    title(u.play,if d.running {"Pause"} else {"Play"})
+-    let _=Mac.real(u.bar,Mac.sel(c"setDoubleValue:"),100.0*d.cursor.to_f64()/std.num.max(1u64,t.count).to_f64())
+-    put(u.info,"+${d.now} ms    /    ${d.cursor} events    /    ${d.sessions} sessions    /    ${d.delivered} routed    /    ${d.duplicates} DUP    /    ${d.retained.len()} retained    /    ${d.redelivered} restored")
+-    if d.delivered>0 {
+-       let msg=d.inbox[(d.delivered-1)%40]
+-       if fetch(mut t,msg.source) is .Some(r) {
+-           let mode=if msg.restored {"RESTORED"} else {"ROUTED"}
+-           put(u.output,"$mode  +${msg.at} ms  ·  ${r.topic}  ·  ${pad(payload(r),70)}")
+-       }
+-    } else { put(u.output,"Disconnect before replay. Reset starts a fresh broker with the selected topics.") }
+- }
+- refresh(u,mut v,mut t)
++ refresh(u,mut v,t)
+  let _=ask(u.win,c"displayIfNeeded")
+ }
+-fn shouldPaint(now:u64,next:u64,last:u64,arrivals:u64) -> bool {
+- if now>=next { return true }
+- if arrivals==0 { return false }
+- let interval=if arrivals==1 {3u64} else {16u64}
+- now>=last+interval
+-}
+ pub fn main() fails { std.sys.IoError, mqtt.Error } {
+  provide { Mac, std.os.Libc, std.sys.Host } {
+     let dir=std.sys.Env.var("SOUNDING_HOME") ?? "${std.sys.Env.var("HOME") ?? "."}/Library/Application Support/Sounding"
+@@ -214,18 +198,14 @@
+     let t=openTape("$dir/session.st")
+     let p=profiles[0].clone()
+     let w=client(Profile{})?
+-    let l=Live{p,wire:w,buf:Vec.filled<u8>(16384,0),elapsed:t.end}
+-    let diag=std.sys.Env.var("SOUNDING_TRACE").is_some()
+-    let startupPool=ask(Mac.cls(c"NSAutoreleasePool"),c"new")
+-    let u=window(diag)
++    let l=Live{p,wire:w,buf:Vec.filled<u8>(4096,0),elapsed:t.end}
++    let u=window()
+     loadProfile(u,l.p)
+-    let _=ask(startupPool,c"drain")
+     let v=View{}
+     let d=Deck{}
+     let retain=false
+     let last=ms()
+     let tick=0u64
+-    let lastPaint=0u64
+     let trial=std.sys.Env.var("SOUNDING_TRIAL") is .Some("loopback") && l.p.host=="127.0.0.1" && (l.p.port=="28873" || l.p.port=="28874") && l.p.client=="desk"
+     let query=""
+     let seen=0u64
+@@ -234,15 +214,8 @@
+     while ask(u.win,c"isVisible")!=0 {
+         let pool=ask(Mac.cls(c"NSAutoreleasePool"),c"new")
+         events(u)
+-        let before=l.count
+-        let busy=match try pump(mut l,mut t) {
+-            .Ok(x)=>x,
+-            .Err(e)=>{ dropLink(mut l,mut t,e.detail); false }
+-        }
+         let now=ms()
+-        // Render single deliveries promptly. Batch larger reads on the
+-        // frame clock to keep the socket draining under sustained load.
+-        if shouldPaint(now,tick,lastPaint,l.count-before) {
++        if now>=tick {
+             tick=now+16
+             if clearUntil>0 && now>=clearUntil { title(u.clear,"Clear trace…"); clearUntil=0 }
+             if hit(u.clear) {
+@@ -273,20 +246,14 @@
+                 else { l.status="Invalid profile" }
+             }
+             if (try controls(u,mut l,mut t,mut v,mut d,mut retain)) is .Err(e) { l.status=e.detail.clone() }
+-            if d.running { advance(mut d,mut t,false,now-last); v.tail=false; v.limit=d.cursor }
++            if d.running { advance(mut d,t,false,now-last); v.tail=false; v.limit=d.cursor }
+             last=now
+-            let begin=if diag { Mac.now(0)/1000 } else {0u64}
+             flush(mut t)
+             if trial {
+                 let input=std.sys.Fs.read_text("$dir/query") ?? ""
+                 if query!=input { query=input; put(u.query,query); seen=0 }
+             }
+-            if v.seen!=t.count { lastPaint=now }
+-            redraw(u,l,mut t,d,mut v)
+-            if trial && diag && (l.count!=seen || !ready) {
+-                if l.count>0 && l.count<=256 { std.sys.Stdio.eprintln("LAT ${l.count} ${l.rxAt} ${l.decoded} $begin ${Mac.now(0)/1000}") }
+-                if !ready || l.count<=2 || l.count%10000==0 { sampleMemory("rows-${l.count}") }
+-            }
++            redraw(u,l,t,d,mut v)
+             if trial {
+                 if !ready { std.sys.Stdio.eprintln("READY"); ready=true; set(u.connect,c"performClick:",0) }
+                 if l.count!=seen {
+@@ -295,13 +262,12 @@
+                 }
+             }
+         }
+-        let _=ask(pool,c"drain")
+-        if !busy {
+-            if l.online && !l.wire.has_output() && l.sent==l.unsent.len() {
+-                let poll=Poll{fd:l.fd,events:1,ready:0}
+-                let _=Mac.poll(mut poll,1,4)
+-            } else { let _=Mac.sleep(3000) }
++        let busy=match try pump(mut l,mut t) {
++            .Ok(x)=>x,
++            .Err(e)=>{ dropLink(mut l,mut t,e.detail); false }
+         }
++        let _=ask(pool,c"drain")
++        if !busy { let _=Mac.sleep(3000) }
+     }
+     disconnect(mut l,mut t)
+     if t.f!=0 { let _=Mac.shut(t.f) }
+diff -ruN app/paired.blood .lab/before/app/paired.blood
+--- app/paired.blood	2026-12-30 00:53:31
++++ .lab/before/app/paired.blood	1970-01-01 05:30:00
+@@ -1,33 +0,0 @@
+-// Compare native releases under the same sampler. Keep separate from the
+-// matched Desktop trials so no flag can silently replace the Electron app.
+-namespace paired
+-fn native(build:str,name:str,rate:str,probes:str,n:str) needs { std.sys.Process,std.sys.Stdio } fails { std.sys.IoError,std.sys.Nonzero } {
+- let bundle=if build=="before" {".lab/before/Sounding.app"} else {"Sounding.app"}
+- std.sys.Stdio.eprintln("native $name")
+- bench.launch(["env","BASE_APP=$bundle","GAP=80","node","lab/trial.mjs",name.clone(),"s",rate.clone(),probes.clone(),"10",n.clone()],"")?
+-}
+-pub fn main() fails { std.sys.IoError,std.sys.Nonzero } {
+- provide { std.sys.Host } {
+-    let verify=std.os.args()[0]=="audit"
+-    if !verify {
+-        for build in ["before","after"] { native(build,"$build-warm","12000","4","10000")? }
+-    }
+-    let report:Vec<str> = [".lab/report"]
+-    for mode in ["quiet","burst"] {
+-        for i in 1..=3 {
+-            let order=if i==2 {["after","before"]} else {["before","after"]}
+-            for build in order {
+-                let name="$build-$mode-$i"
+-                report.push(name.clone())
+-                if verify { bench.audit(name,"s",mode=="burst")? }
+-                else if mode=="burst" { native(build,name,"0","0","1000000")? }
+-                else { native(build,name,"12000","32","10000")? }
+-            }
+-            if verify {
+-                bench.launch(["cmp",".lab/before-$mode-$i/witness",".lab/after-$mode-$i/witness"],"")?
+-            }
+-        }
+-    }
+-    if verify { bench.launch(report,"evidence/tuning/native.csv")? }
+- }
+-}
+diff -ruN app/platform.blood .lab/before/app/platform.blood
+--- app/platform.blood	2026-12-30 00:33:08
++++ .lab/before/app/platform.blood	2026-12-30 00:32:26
+@@ -4,8 +4,6 @@
+ @repr(C) @derive(Copy)
+ struct Poll { fd:i32, events:i16, ready:i16 }
+ extern service Mac {
+- fn pid() -> i32 = "getpid"
+- fn usage(pid:i32,ver:i32,@ptr mut usage:[u64]) -> i32 = "proc_pid_rusage"
+  fn now(clock:u32) -> u64 = "clock_gettime_nsec_np"
+  fn sleep(us:u32) -> i32 = "usleep"
+  fn cls(n:std.ffi.CStr) -> u64 = "objc_getClass"
+@@ -44,11 +42,4 @@
+  let b = std.bytes.of_str(s)
+  b.push(0)
+  b
+-}
+-
+-fn sampleMemory(label:str) needs { Mac,std.sys.Stdio } {
+- let stats=Vec.filled<u64>(40,0)
+- if Mac.usage(Mac.pid(),4,mut stats)==0 {
+-    std.sys.Stdio.eprintln("MEM $label ${stats[8]/1024} ${stats[9]/1024} ${stats[30]/1024}")
+- }
+ }
+diff -ruN app/pool.blood .lab/before/app/pool.blood
+--- app/pool.blood	2026-12-30 00:55:37
++++ .lab/before/app/pool.blood	1970-01-01 05:30:00
+@@ -1,63 +0,0 @@
+-// Pool raw observations, never percentiles. Check multiplicity, retained
+-// snapshots and persisted order before aggregating a lossless result.
+-namespace pooled
+-fn order(name:str,suffix:str,n:u64,expected:Vec<u64>) -> u64 needs { std.sys.Fs } fails { std.sys.IoError,std.json.Bad } {
+- let bytes=std.sys.Fs.read("evidence/$name-$suffix.json")?
+- let c=std.json.Cursor.new(bytes)
+- for field in ["wrong","missing","extra","replayErrors"] { assert c.field(field)?.as_u64()?==0 }
+- assert c.field("rows")?.as_u64()?==n+expected.len()
+- assert c.field("retained")?.as_u64()?==expected.len()
+- assert c.field("restored")?.decode<Vec<u64>>()?==expected
+- if suffix!="insert" { assert c.field("repeats")?.as_u64()?==n/10000 }
+- c.field("order")?.as_u64()?
+-}
+-fn series(prefix:str,side:str,n:u64) needs { std.sys.Fs,std.sys.Stdio } fails { std.sys.IoError,std.json.Bad } {
+- let timings=Vec.new<u64>()
+- let filters=Vec.new<u64>()
+- let lag=Vec.new<u64>()
+- let backwards=0u64
+- let rows=0u64
+- let retained=0u64
+- let samples=if prefix=="paced" {1u64} else {3u64}
+- for i in 1..=samples {
+-    let name=if side=="" {"$prefix-$i"} else {"$prefix-$i-$side"}
+-    let bytes=std.sys.Fs.read("evidence/$name.json")?
+-    let c=std.json.Cursor.new(bytes)
+-    assert c.field("ok")?.as_bool()? && !c.field("brokerDrops")?.as_bool()?
+-    assert c.field("n")?.as_u64()?==n
+-    let stages=c.field("stages")?
+-    let snapshots=Vec.new<u64>()
+-    while true {
+-        let .Some(stage)=stages.next_elem()? else {break}
+-        assert stage.field("shown")?.as_bool()?
+-        let end=stage.field("end")?.as_u64()?
+-        if end!=n { snapshots.push(end-(end-1)%10000) }
+-        if c.field("rate")?.as_u64()?==0 {
+-            assert stage.field("savedMs")?.as_u64()?>0 && stage.field("savedRows")?.as_u64()?==n
+-        }
+-    }
+-    assert order(name,"witness",n,[])?==0
+-    if side=="x" {
+-        backwards+=order(name,"insert",n,snapshots)?
+-        assert order(name,"timeline",n,snapshots)?==0
+-    } else {assert order(name,"tape",n,snapshots)?==0}
+-    rows+=n
+-    retained+=snapshots.len()
+-    for value in c.field("display")?.decode<Vec<u64>>()? { timings.push(value) }
+-    for value in c.field("filter")?.decode<Vec<u64>>()? { filters.push(value) }
+-    for value in c.field("lag")?.decode<Vec<u64>>()? { lag.push(value) }
+- }
+- assert lag.len()==rows/1000 && filters.len()==samples*10
+- let label=if side=="" {prefix.clone()} else {"$prefix-$side"}
+- std.sys.Stdio.write_out("$label,$samples,$rows,$retained,$backwards,${timings.len()},${report.percentile(timings.clone(),50)},${report.percentile(move timings,95)},${filters.len()},${report.percentile(filters.clone(),50)},${report.percentile(move filters,95)},${lag.len()},${report.percentile(lag.clone(),50)},${report.percentile(move lag,95)}\n")?
+-}
+-pub fn main() fails { std.sys.IoError,std.json.Bad } {
+- provide { std.sys.Host } {
+-    std.sys.Stdio.write_out("series,runs,sends,retained,sqlite_reversals,probes,display_p50_ms,display_p95_ms,filters,filter_p50_ms,filter_p95_ms,marks,lag_p50_ms,lag_p95_ms\n")?
+-    for name in std.os.args() {
+-        let n=if name=="paced" || name=="uncapped" || name.ends_with("-burst") {1000000u64} else {10000u64}
+-        if name.ends_with("-burst") || name.ends_with("-quiet") {series(name,"",n)?}
+-        else { for side in ["x","s"] {series(name,side,n)?} }
+-    }
+- }
+-}
+diff -ruN app/report.blood .lab/before/app/report.blood
+--- app/report.blood	2026-12-30 00:55:37
++++ .lab/before/app/report.blood	2026-12-30 00:32:26
+@@ -1,5 +1,5 @@
+ namespace report
+-pub fn percentile(move xs:Vec<u64>,p:u64) -> u64 {
++fn percentile(move xs:Vec<u64>,p:u64) -> u64 {
+  if xs.is_empty() { return 0 }
+  xs.sort()
+  xs[(xs.len()*p+99)/100-1]
+@@ -13,10 +13,6 @@
+  let peak=0u64
+  let main=0u64
+  let helpers=0u64
+- let physIdle=Vec.new<u64>()
+- let physEnd=Vec.new<u64>()
+- let physPeak=0u64
+- let lifetime=0u64
+  let maxServer=0u64
+  while true {
+     let .Some(row)=rss.next_elem()? else {break}
+@@ -24,13 +20,6 @@
+     let a=row.index(2)?.as_u64()?
+     let b=row.index(3)?.as_u64()?
+     maxServer=std.num.max(maxServer,row.index(5)?.as_u64()?)
+-    if (try row.index(8)) is .Ok(phys) {
+-        let charge=phys.as_u64()?+row.index(9)?.as_u64()?
+-        physPeak=std.num.max(physPeak,charge)
+-        lifetime=std.num.max(lifetime,row.index(10)?.as_u64()?)
+-        if phase=="idle" {physIdle.push(charge)}
+-        if phase=="steady" {physEnd.push(charge)}
+-    }
+     if phase=="idle" { base.push(a+b) }
+     if phase=="steady" { steady.push(a+b) }
+     if a+b>peak {peak=a+b;main=a;helpers=b}
+@@ -41,25 +30,22 @@
+  let stages=c.field("stages")?
+  let n=0u64
+  let time=0u64
+- let saved=0u64
+  while true {
+     let .Some(stage)=stages.next_elem()? else {break}
+     if stage.field("shown")?.as_bool()? {
+         n+=stage.field("end")?.as_u64()?+1-stage.field("first")?.as_u64()?
+-        saved+=stage.opt_u64("savedMs")? ?? 0
+         time+=stage.field("duration")?.as_u64()?
+     }
+  }
+- let stored=if saved>0 {n.to_f64()*1000.0/saved.to_f64()} else {0.0}
+  let startup=c.field("startup")?.as_u64()?
+  let growth=c.field("after")?.as_u64()?.to_i64()-c.field("before")?.as_u64()?.to_i64()
+  let cap=c.field("capture")?.as_u64()?
+  let installed=c.field("installed")?.as_u64()?
+- "$name,$startup,${percentile(move base,50)},${percentile(move steady,50)},$peak,$main,$helpers,$maxServer,$installed,$growth,$cap,${percentile(display.clone(),50)},${percentile(move display,95)},${percentile(filter.clone(),50)},${percentile(move filter,95)},${percentile(lag.clone(),50)},${percentile(move lag,95)},$n,$time,${n.to_f64()*1000.0/std.num.max(1u64,time).to_f64()},${percentile(move physIdle,50)},${percentile(move physEnd,50)},$physPeak,$lifetime,$saved,$stored"
++ "$name,$startup,${percentile(move base,50)},${percentile(move steady,50)},$peak,$main,$helpers,$maxServer,$installed,$growth,$cap,${percentile(display.clone(),50)},${percentile(move display,95)},${percentile(filter.clone(),50)},${percentile(move filter,95)},${percentile(lag.clone(),50)},${percentile(move lag,95)},$n,$time,${n.to_f64()*1000.0/std.num.max(1u64,time).to_f64()}"
+ }
+ pub fn main() fails { std.sys.IoError,std.json.Bad } {
+  provide { std.sys.Host } {
+-    std.sys.Stdio.write_out("trial,start_ms,idle_KiB,steady_KiB,peak_KiB,main_KiB,helpers_KiB,broker_peak_KiB,installed_B,growth_B,store_B,display_p50_ms,display_p95_ms,filter_p50_ms,filter_p95_ms,lag_p50_ms,lag_p95_ms,active_rows,active_ms,rows_per_s,idle_phys_KiB,steady_phys_KiB,peak_phys_KiB,root_max_phys_KiB,store_ms,store_rows_per_s\n")?
++    std.sys.Stdio.write_out("trial,start_ms,idle_KiB,steady_KiB,peak_KiB,main_KiB,helpers_KiB,broker_peak_KiB,installed_B,growth_B,store_B,display_p50_ms,display_p95_ms,filter_p50_ms,filter_p95_ms,lag_p50_ms,lag_p95_ms,active_rows,active_ms,rows_per_s\n")?
+     for arg in std.os.args() { std.sys.Stdio.write_out("${summary(arg)?}\n")? }
+  }
+ }
+diff -ruN app/sample.blood .lab/before/app/sample.blood
+--- app/sample.blood	2026-12-30 00:36:09
++++ .lab/before/app/sample.blood	1970-01-01 05:30:00
+@@ -1,47 +0,0 @@
+-// Lab only. Sample outside the UI observer event loop. rusage_info_v4
+-// includes bytes resident and macOS's physical footprint accounting.
+-namespace sampler
+-extern service Family {
+- fn children(parent:i32,@ptr mut pids:[i32],size:i32) -> i32 = "proc_listchildpids"
+-}
+-fn inspect(pid:i32) -> (u64,u64,u64) needs { sounding.Mac } {
+- let stats=Vec.filled<u64>(40,0)
+- if pid<=0 || sounding.Mac.usage(pid,4,mut stats)!=0 { return (0,0,0) }
+- (stats[8]/1024,stats[9]/1024,stats[30]/1024)
+-}
+-fn number(s:str) -> i32 { (std.num.parse_u64(s) ?? 0).to_i32() }
+-pub fn main() {
+- provide { Family,sounding.Mac,std.sys.Host } {
+-    let args=std.os.args()
+-    if args.len()!=4 {return}
+-    let root=number(args[0])
+-    let server=number(args[1])
+-    let witness=number(args[2])
+-    let driver=number(args[3])
+-    loop {
+-        let when=sounding.Mac.now(0)/1000000
+-        let base=inspect(root)
+-        if base.0==0 {break}
+-        let queue:Vec<i32> = [root]
+-        let rss=0u64
+-        let phys=0u64
+-        let i=0u64
+-        while i<queue.len() {
+-            let children=Vec.filled<i32>(128,0)
+-            let n=Family.children(queue[i],mut children,512)
+-            if n>0 {
+-                for pid in children {
+-                    if pid<=0 || queue.contains(pid) {continue}
+-                    let use=inspect(pid)
+-                    rss+=use.0
+-                    phys+=use.1
+-                    queue.push(pid)
+-                }
+-            }
+-            i+=1
+-        }
+-        std.sys.Stdio.eprintln("$when ${base.0} $rss ${queue.len()-1} ${inspect(server).0} ${inspect(witness).0} ${inspect(driver).0} ${base.1} $phys ${base.2}")
+-        let _=sounding.Mac.sleep(50000)
+-    }
+- }
+-}
+diff -ruN app/stream.blood .lab/before/app/stream.blood
+--- app/stream.blood	2026-12-30 00:45:02
++++ .lab/before/app/stream.blood	2026-12-30 00:32:26
+@@ -47,10 +47,7 @@
+             if i%100==0 || i==end {
+                 txall(fd,b)
+                 b.clear()
+-                if i%1000==0 || i==end {
+-                    let us=sounding.Mac.now(0)/1000
+-                    std.sys.Stdio.eprintln("SENT $i ${us/1000} $us")
+-                }
++                if i%1000==0 || i==end { std.sys.Stdio.eprintln("SENT $i ${sounding.Mac.now(0)/1000000}") }
+                 if rate>0 {
+                     let due=t0+(i-start+1)*1000000000/rate
+                     let now=sounding.Mac.now(6)
+diff -ruN app/tape.blood .lab/before/app/tape.blood
+--- app/tape.blood	2026-12-30 00:41:02
++++ .lab/before/app/tape.blood	2026-12-30 00:32:26
+@@ -1,8 +1,5 @@
+ namespace sounding
+ // One append-only trace. Offsets point to headers. No payload index in RAM.
+-// One u32 checkpoint per page. Cache the active tail separately from the
+-// last historical page so replay and live traffic do not evict each other.
+-const PAGE:u64=128
+ const CAP:u64 = 134217728
+ const MAX_ROWS:u64 = 1200000
+ const UP:u8 = 1
+@@ -13,8 +10,7 @@
+  at:u64, kind:u8, topic:str="", body:Vec<u8> = [], qos:u64=0, retain:bool=false, dup:bool=false, id:u64=0
+ }
+ struct Tape {
+- f:u64, scratch:std.bytes.Bytes=std.bytes.Bytes.new(), size:u64=0, count:u64=0,
+- checkpoints:Vec<u32> = [], tail:Vec<u32> = [], page:Vec<u32> = [], pageStart:u64=MAX_ROWS, full:bool=false, end:u64=0, start:u64=0, dirty:bool=false, skipped:u64=0
++ f:u64, size:u64=0, offsets:Vec<u64> = [], full:bool=false, end:u64=0, start:u64=0, dirty:bool=false, skipped:u64=0
+ }
+ fn uint(b:[u8], i:u64, n:u64) -> u64 {
+  let x = 0u64
+@@ -22,11 +18,7 @@
+  x
+ }
+ fn mark(mut t:Tape, at:u64, n:u64) {
+- if t.count%PAGE==0 { t.checkpoints.push(t.size.to_u32()) }
+- let slot=t.count%(2*PAGE)
+- if slot<t.tail.len() { t.tail[slot]=t.size.to_u32() }
+- else { t.tail.push(t.size.to_u32()) }
+- t.count+=1
++ t.offsets.push(t.size)
+  t.size+=n
+  t.end=at
+ }
+@@ -42,7 +34,7 @@
+  if total<0 || total.to_u64()>CAP { return t }
+  let b=Vec.filled<u8>(20,0)
+  while t.size<total.to_u64() {
+-    if t.count>=MAX_ROWS || Mac.seek(f,t.size.to_i64(),0)!=0 || Mac.get(mut b,1,20,f)!=20 { return t }
++    if t.offsets.len()>=MAX_ROWS || Mac.seek(f,t.size.to_i64(),0)!=0 || Mac.get(mut b,1,20,f)!=20 { return t }
+     let n=uint(b,0,4)
+     let at=uint(b,4,8)
+     if n<20+uint(b,12,2) || n>1048610 || n+t.size>total.to_u64() || b[19]!=83 || b[16]<UP || b[16]>TX || b[17]>2 || at<t.end || at>1000000000000 { return t }
+@@ -54,13 +46,12 @@
+ }
+ fn record(mut t:Tape,r:Row) needs { Mac } {
+  let n=20+r.topic.len()+r.body.len()
+- if t.full || t.size+n>CAP || t.count>=MAX_ROWS || n>1048610 || r.topic.len()>65535 {
++ if t.full || t.size+n>CAP || t.offsets.len()>=MAX_ROWS || n>1048610 || r.topic.len()>65535 {
+     t.full=true
+     t.skipped+=1
+     return
+  }
+- let b=std.mem.replace(mut t.scratch,std.bytes.Bytes.new())
+- b.clear()
++ let b=std.bytes.Bytes.with_capacity(n)
+  b.push_u32_be(n.to_u32())
+  b.push_u64_be(r.at)
+  b.push_u16_be(r.topic.len().to_u16())
+@@ -72,7 +63,6 @@
+  b.push_str(r.topic)
+  b.push_bytes(r.body)
+  if (!t.dirty && Mac.seek(t.f,0,2)!=0) || Mac.put(b,1,n,t.f)!=n { t.full=true; t.skipped+=1; return }
+- if n<=65536 { t.scratch=b }
+  mark(mut t,r.at,n)
+  t.dirty=true
+ }
+@@ -82,41 +72,10 @@
+     t.dirty=false
+  }
+ }
+-// Historical pages are immutable. Walk at most PAGE headers on a cache miss.
+-// stdio buffers neighboring reads. Skip over payloads without materializing them.
+-fn readPage(mut t:Tape,base:u64) -> bool needs { Mac } {
+- let pos=t.checkpoints[base/PAGE].to_u64()
+- let limit=t.checkpoints[base/PAGE+1].to_u64()
+- let b=Vec.filled<u8>(4,0)
+- t.page.clear()
+- t.pageStart=MAX_ROWS
+- for _i in 0..PAGE {
+-    if pos+20>limit || Mac.seek(t.f,pos.to_i64(),0)!=0 || Mac.get(mut b,1,4,t.f)!=4 { return false }
+-    t.page.push(pos.to_u32())
+-    let n=uint(b,0,4)
+-    if n<20 || n>1048610 { return false }
+-    pos+=n
+- }
+- if pos!=limit { return false }
+- t.page.push(limit.to_u32())
+- t.pageStart=base
+- true
+-}
+-fn fetch(mut t:Tape,i:u64) -> Option<Row> needs { Mac } {
+- if i>=t.count { return .None }
+- let off=0u64
+- let end=0u64
+- if i+2*PAGE>=t.count {
+-    off=t.tail[i%(2*PAGE)].to_u64()
+-    end=if i+1==t.count {t.size} else {t.tail[(i+1)%(2*PAGE)].to_u64()}
+- } else {
+-    let base=i/PAGE*PAGE
+-    if t.pageStart!=base && !readPage(mut t,base) { return .None }
+-    off=t.page[i-base].to_u64()
+-    end=t.page[i-base+1].to_u64()
+- }
+- if end<off+20 || end>off+1048610 { return .None }
+- let n=end-off
++fn fetch(t:Tape,i:u64) -> Option<Row> needs { Mac } {
++ if i>=t.offsets.len() { return .None }
++ let off=t.offsets[i]
++ let n=(t.offsets.get(i+1) ?? t.size)-off
+  let b=Vec.filled<u8>(n,0)
+  if Mac.seek(t.f,off.to_i64(),0)!=0 || Mac.get(mut b,1,n,t.f)!=n { return .None }
+  let mid=20+uint(b,12,2)
+@@ -165,13 +124,13 @@
+  }
+  d.cursor+=1
+ }
+-fn advance(mut d:Deck,mut t:Tape,step:bool,delta:u64) needs { Mac } {
++fn advance(mut d:Deck,t:Tape,step:bool,delta:u64) needs { Mac } {
+  if !step { d.now=std.num.min(t.end,d.now+delta*d.speed) }
+  for _i in 0..4096 {
+-    let .Some(r)=fetch(mut t,d.cursor) else { d.running=false; break }
++    let .Some(r)=fetch(t,d.cursor) else { d.running=false; break }
+     if step { d.now=r.at } else if r.at>d.now { break }
+     route(mut d,r)
+     if step { break }
+  }
+- if d.cursor==t.count { d.running=false }
++ if d.cursor==t.offsets.len() { d.running=false }
+ }
+diff -ruN app/tests.blood .lab/before/app/tests.blood
+--- app/tests.blood	2026-12-30 00:45:02
++++ .lab/before/app/tests.blood	2026-12-30 00:32:26
+@@ -20,8 +20,8 @@
+  provide { Mac } {
+     let t=Tape{f:0,size:CAP-19}
+     record(mut t,Row{at:0,kind:UP})
+-    assert t.full && t.count==0 && t.skipped==1
+-    let a=Tape{f:0,count:MAX_ROWS}
++    assert t.full && t.offsets.len()==0 && t.skipped==1
++    let a=Tape{f:0,offsets:Vec.filled<u64>(MAX_ROWS,0)}
+     record(mut a,Row{at:1,kind:UP})
+     assert a.full && a.size==0
+  }
+@@ -61,80 +61,25 @@
+     assert other.f==0
+     let _=Mac.shut(t.f)
+     let replay=openTape(path)
+-    assert replay.count==6 && !replay.full
++    assert replay.offsets.len()==6 && !replay.full
+     let d=Deck{speed:4}
+-    advance(mut d,mut replay,false,1)
++    advance(mut d,replay,false,1)
+     assert d.cursor==1 && d.now==4
+-    advance(mut d,mut replay,false,1)
++    advance(mut d,replay,false,1)
+     assert d.cursor==3 && d.now==8 && d.duplicates==1
+-    advance(mut d,mut replay,true,0)
++    advance(mut d,replay,true,0)
+     assert d.cursor==4 && !d.online && d.now==12
+-    advance(mut d,mut replay,true,0)
++    advance(mut d,replay,true,0)
+     assert d.delivered==3 && d.inbox[2]==Delivery{at:20,source:1,restored:true}
+-    let .Some(r)=fetch(mut replay,d.inbox[2].source) else { assert false; return }
++    let .Some(r)=fetch(replay,d.inbox[2].source) else { assert false; return }
+     assert r.id==11 && r.body[1]==255 && r.qos==1
+-    advance(mut d,mut replay,false,1)
++    advance(mut d,replay,false,1)
+     assert d.delivered==4 && d.retained.len()==0 && d.now==24
+     let _=Mac.shut(replay.f)
+     std.sys.write_text(path,"broken")?
+     let bad=openTape(path)
+-    assert bad.full && bad.count==0
++    assert bad.full && bad.offsets.is_empty()
+     let _=Mac.shut(bad.f)
+     
+  }
+-}
+-test "sparse index crosses checkpoints, wraps the live tail and reopens" {
+- provide { Mac,std.sys.Host } {
+-    let tmp=std.r#test.TempDir.with_prefix("sounding-pages")?
+-    defer tmp.close_quiet()
+-    let path=tmp.join("page.st")?
+-    let t=openTape(path)
+-    for i in 0..1025u64 {
+-        record(mut t,Row{at:i,kind:RX,topic:"sensor/$i",body:Vec.filled<u8>(i%43,(i%256).to_u8())})
+-    }
+-    flush(mut t)
+-    assert t.checkpoints.len()==9 && t.tail.len()==256
+-    for i in [0u64,1,127,128,129,768,769,1023,1024,511,385,0] {
+-        let .Some(r)=fetch(mut t,i) else {assert false;return}
+-        assert r.at==i && r.body.len()==i%43 && r.topic=="sensor/$i"
+-    }
+-    assert t.page.len()==129
+-    record(mut t,Row{at:1025,kind:RX,topic:"after-fetch"})
+-    let _=Mac.shut(t.f)
+-    let reopened=openTape(path)
+-    assert reopened.count==1026 && !reopened.full
+-    for i in 0..1026u64 {
+-        let .Some(r)=fetch(mut reopened,i) else {assert false;return}
+-        assert r.at==i
+-    }
+-    let _=Mac.shut(reopened.f)
+- }
+-}
+-test "batch drain preserves FIFO and partial packet across reads" {
+- let c=mqtt.Client.new(mqtt.Config{client_id:"fragment"},.Plaintext,0)?
+- let b=std.bytes.Bytes.new()
+- b.push_bytes([32u8,2,0,0])
+- for n in 0..250u64 {
+-    b.push_bytes(mqtt.encode(.Publish(mqtt.Publish{topic:"device",payload:[n.to_u8()]}))?)
+- }
+- c.receive(b.view_of()[0..b.len()-2],1)?
+- let first=c.take_events()
+- assert first.len()==250 && c.take_events().is_empty()
+- for n in 1..250u64 {
+-    let .Message(m)=first[n] else {assert false;return}
+-    assert m.payload[0].to_u64()==n-1
+- }
+- c.receive(b.view_of()[b.len()-2..b.len()],2)?
+- let .Some(.Message(last))=c.next_event() else {assert false;return}
+- assert last.payload[0]==249 && c.next_event().is_none()
+-}
+-test "idle arrival bypasses frame gate and bursts stay coalesced" {
+- assert shouldPaint(200,215,10,1)
+- assert shouldPaint(200,215,10,45)
+- assert !shouldPaint(201,216,200,1)
+- assert shouldPaint(203,216,200,1)
+- assert !shouldPaint(203,216,200,45)
+- assert shouldPaint(216,216,200,45)
+- assert !shouldPaint(211,216,200,0)
+- assert shouldPaint(216,216,200,0)
+ }
+diff -ruN app/verify.blood .lab/before/app/verify.blood
+--- app/verify.blood	2026-12-30 00:35:47
++++ .lab/before/app/verify.blood	2026-12-30 00:32:26
+@@ -56,8 +56,8 @@
+         let expected=0u64
+         let snapshot=0u64
+         let active=false
+-        for i in 0..t.count {
+-            let .Some(r)=sounding.fetch(mut t,i) else { break }
++        for i in 0..t.offsets.len() {
++            let .Some(r)=sounding.fetch(t,i) else { break }
+             if r.kind==sounding.RX { accept(mut a,r.topic,sounding.payload(r),r.retain,r.qos) }
+             sounding.route(mut d,r)
+             let restore=r.kind==sounding.UP && snapshot!=0
+diff -ruN app/window.blood .lab/before/app/window.blood
+--- app/window.blood	2026-12-30 00:42:42
++++ .lab/before/app/window.blood	2026-12-30 00:32:26
+@@ -78,17 +78,14 @@
+  link:u64,count:u64,status:u64,query:u64,older:u64,newer:u64,tail:u64,rows:Vec<u64>,detail:u64,
+  rewind:u64,step:u64,play:u64,speed:u64,scope:u64,info:u64,bar:u64,output:u64,clear:u64
+ }
+-fn window(diag:bool) -> UI needs { Mac,std.sys.Stdio } {
+- if diag { sampleMemory("start") }
++fn window() -> UI needs { Mac } {
+  let app=ask(Mac.cls(c"NSApplication"),c"sharedApplication")
+- if diag { sampleMemory("shared") }
+  set(app,c"setActivationPolicy:",0)
+  let win=Mac.win(ask(Mac.cls(c"NSWindow"),c"alloc"),Mac.sel(c"initWithContentRect:styleMask:backing:defer:"),Rect{x:0.0,y:0.0,w:1110.0,h:700.0},7,2,0)
+  set(win,c"setReleasedWhenClosed:",0)
+  title(win,"Sounding   /   MQTT Workbench")
+  set(win,c"setBackgroundColor:",rgb(0xeff3f5))
+  set(win,c"setAppearance:",Mac.arg(Mac.cls(c"NSAppearance"),Mac.sel(c"appearanceNamed:"),ns("NSAppearanceNameAqua")))
+- if diag { sampleMemory("window") }
+  let v=ask(win,c"contentView")
+  let _=label(v,19.0,12.0,234.0,"Sounding",25.0,INK)
+  let clear=button(v,155.0,11.0,127.0,"Clear trace…")
+@@ -131,7 +128,6 @@
+     if i%2==0 { panel(v,308.0,y,776.0,25.0,0xf1f6f7) }
+     let o=box(v,c"NSButton",312.0,y,767.0,25.0)
+     set(o,c"setButtonType:",6)
+-
+     set(o,c"setBordered:",0)
+     set(o,c"setAlignment:",0)
+     font(o,12.0,0.0,true)
+@@ -152,9 +148,6 @@
+  set(bar,c"setIndeterminate:",0)
+  let info=label(v,312.0,623.0,770.0,"",13.0,INK)
+  let output=label(v,312.0,650.0,770.0,"Disconnect before replay. Reset starts a fresh broker with the selected topics.",12.0,MUTED)
+- if diag { sampleMemory("widgets") }
+-
+- set(win,c"setInitialFirstResponder:",connect)
+  let _=ask(win,c"center")
+  let menu=ask(Mac.cls(c"NSMenu"),c"new")
+  let item=ask(Mac.cls(c"NSMenuItem"),c"new")
+@@ -170,12 +163,9 @@
+  let _=Mac.menu(edit,sel,ns("Close"),Mac.sel(c"performClose:"),ns("w"))
+  let _=Mac.menu(edit,sel,ns("Quit Sounding"),Mac.sel(c"terminate:"),ns("q"))
+  set(app,c"setMainMenu:",menu)
+- if diag { sampleMemory("menu") }
+  let _=ask(app,c"finishLaunching")
+- if diag { sampleMemory("launch") }
+  set(win,c"makeKeyAndOrderFront:",0)
+  set(app,c"activateIgnoringOtherApps:",1)
+- if diag { sampleMemory("front") }
+  UI { app,win,name,save,next,host,port,client,connect,retry,filter,add,remove,subs,topic,body,qos,retain,send,link,count,status,query,older,newer,tail,rows,detail,rewind,step,play,speed,scope,info,bar,output,clear }
+ }
+ fn events(u:UI) needs { Mac } {

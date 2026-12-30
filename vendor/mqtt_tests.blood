@@ -1,0 +1,524 @@
+/// Wire format, strict decoding, topic rules, the client's QoS flows and hostile brokers.
+namespace mqtt.tests
+
+priv fn hexval(b: u8) -> u64 {
+    let v = b.to_u64()
+    if v >= 97 { v - 87 } else if v >= 65 { v - 55 } else { v - 48 }
+}
+
+/// Bytes from hex pairs, spaces ignored: "30 03 00 01 61".
+priv fn hex(s: str) -> Vec<u8> {
+    let out = std.bytes.Bytes.new()
+    let digits: Vec<u8> = []
+    for i in 0u64..s.len() {
+        let b = s.byte(i)
+        if b != 32 { digits.push(b) }
+    }
+    let i = 0u64
+    while i + 1 < digits.len() {
+        out.push_byte((hexval(digits[i]) * 16 + hexval(digits[i + 1])).to_u8())
+        i = i + 2
+    }
+    out.into_vec()
+}
+
+/// Lowercase hex pairs separated by spaces.
+priv fn to_hex(bytes: [u8]) -> str {
+    let digits = "0123456789abcdef"
+    let s = ""
+    for i in 0u64..bytes.len() {
+        if i > 0 { s.push(" ") }
+        let v = bytes[i].to_u64()
+        s.push(digits[(v / 16)..(v / 16 + 1)])
+        s.push(digits[(v % 16)..(v % 16 + 1)])
+    }
+    s
+}
+
+priv fn wire(p: mqtt.Packet) -> str {
+    let r = try mqtt.encode(p)
+    match move r {
+        .Ok(b) => to_hex(b),
+        .Err(e) => "error: ${e}",
+    }
+}
+
+/// The error kind `decode` fails with, or `.None` when it does not fail.
+priv fn decode_err(s: str) -> Option<mqtt.ErrorKind> {
+    let r = try mqtt.decode(hex(s), mqtt.Limits {})
+    match move r {
+        .Ok(_) => Option<mqtt.ErrorKind>.None,
+        .Err(e) => .Some(e.kind),
+    }
+}
+
+priv fn decoded(s: str) -> Option<mqtt.Packet> {
+    let r = try mqtt.decode(hex(s), mqtt.Limits {})
+    match move r {
+        .Ok(.Some((p, _))) => .Some(p),
+        _ => Option<mqtt.Packet>.None,
+    }
+}
+
+priv fn cfg() -> mqtt.Config {
+    mqtt.Config { client_id: "dev1" }
+}
+
+/// A client that has sent CONNECT and received CONNACK; its output is drained.
+priv fn connected() -> mqtt.Client {
+    let c = mqtt.Client.new(cfg(), .Tls, 0) ?? panic_client()
+    let _ = c.take_output()
+    c.receive(hex("20 02 00 00"), 0) ?? ()
+    let _ = c.next_event()
+    c
+}
+
+/// Fails the test where a client could not be made.
+priv fn panic_client() -> mqtt.Client {
+    loop {
+        let r = try mqtt.Client.new(mqtt.Config { client_id: "fallback" }, .Tls, 0)
+        if r is .Ok(c) { break c }
+        assert false
+    }
+}
+
+priv fn kind_of(r: Result<(), mqtt.Error>) -> Option<mqtt.ErrorKind> {
+    match r {
+        .Ok(_) => Option<mqtt.ErrorKind>.None,
+        .Err(e) => .Some(e.kind),
+    }
+}
+
+// Wire format, byte for byte (MQTT 3.1.1 §2–3)
+
+test "CONNECT, PUBLISH, PINGREQ and DISCONNECT on the wire" {
+    let c = mqtt.Connect { client_id: "a" }
+    assert wire(mqtt.Packet.Connect(c)) == "10 0d 00 04 4d 51 54 54 04 02 00 3c 00 01 61"
+    let full = mqtt.Connect {
+        client_id: "a",
+        clean_session: false,
+        keep_alive: 10,
+        username: .Some("u"),
+        password: .Some(std.bytes.of_str("p")),
+        will: .Some(mqtt.Will { topic: "w", payload: std.bytes.of_str("x"), qos: .AtLeastOnce, retain: true }),
+    }
+    // flags: user 0x80 | password 0x40 | will retain 0x20 | will QoS 1 0x08 | will 0x04 = 0xec
+    assert wire(mqtt.Packet.Connect(full)) == "10 19 00 04 4d 51 54 54 04 ec 00 0a 00 01 61 00 01 77 00 01 78 00 01 75 00 01 70"
+    let m = mqtt.Publish { topic: "a/b", payload: std.bytes.of_str("hi") }
+    assert wire(mqtt.Packet.Publish(m)) == "30 07 00 03 61 2f 62 68 69"
+    let q2 = mqtt.Publish { topic: "t", payload: [], qos: .ExactlyOnce, retain: true, dup: true, id: 258 }
+    assert wire(mqtt.Packet.Publish(q2)) == "3d 05 00 01 74 01 02"
+    assert wire(mqtt.Packet.PubRel { id: 1 }) == "62 02 00 01"
+    assert wire(mqtt.Packet.Subscribe { id: 10, subs: [mqtt.Subscription { filter: "a/#", qos: .AtLeastOnce }] }) == "82 08 00 0a 00 03 61 2f 23 01"
+    assert wire(mqtt.Packet.SubAck { id: 10, granted: [.Some(mqtt.QoS.AtLeastOnce), Option<mqtt.QoS>.None] }) == "90 04 00 0a 01 80"
+    assert wire(mqtt.Packet.Unsubscribe { id: 11, filters: ["a/#"] }) == "a2 07 00 0b 00 03 61 2f 23"
+    assert wire(mqtt.Packet.PingReq) == "c0 00"
+    assert wire(mqtt.Packet.PingResp) == "d0 00"
+    assert wire(mqtt.Packet.Disconnect) == "e0 00"
+}
+
+test "remaining length uses 1 to 4 bytes at the spec's boundaries" {
+    // Remaining lengths from MQTT 3.1.1 table 2.4, carried by a PUBLISH to "t" (3 bytes) + payload.
+    let lengths: [u64; 5] = [3, 127, 128, 16383, 16384]
+    let heads: [str; 5] = ["30 03", "30 7f", "30 80 01", "30 ff 7f", "30 80 80 01"]
+    for k in 0u64..5 {
+        let payload = std.bytes.Bytes.with_capacity(lengths[k])
+        for _ in 0u64..(lengths[k] - 3) { payload.push_byte(120u8) }
+        let bytes = mqtt.encode(mqtt.Packet.Publish(mqtt.Publish { topic: "t", payload: payload.into_vec() })) ?? []
+        let head_len = (heads[k].len() + 1) / 3
+        assert to_hex(bytes[0..head_len]) == heads[k]
+        assert bytes.len() == head_len + lengths[k]
+        let back = mqtt.decode(bytes, mqtt.Limits { max_packet: 4194304 }) ?? Option<(mqtt.Packet, u64)>.None
+        let used = match back { .Some((_, u)) => u, .None => 0 }
+        assert used == bytes.len()
+    }
+    // The top of the 3- and 4-byte ranges, read from headers alone: a limit one byte under the
+    // whole packet refuses it, a limit equal to it waits for the body.
+    let big: [str; 3] = ["30 ff ff 7f", "30 80 80 80 01", "30 ff ff ff 7f"]
+    let totals: [u64; 3] = [4 + 2097151, 5 + 2097152, 5 + 268435455]
+    for k in 0u64..3 {
+        let fits = try mqtt.decode(hex(big[k]), mqtt.Limits { max_packet: totals[k] })
+        assert (match fits { .Ok(.None) => true, _ => false })
+        let over = try mqtt.decode(hex(big[k]), mqtt.Limits { max_packet: totals[k] - 1 })
+        assert (match over { .Err(e) => e.kind == .TooLarge, _ => false })
+    }
+}
+
+test "every packet type decodes back to what was encoded" {
+    let all: Vec<mqtt.Packet> = [
+        mqtt.Packet.Connect(mqtt.Connect { client_id: "", keep_alive: 0 }),
+        mqtt.Packet.Connect(mqtt.Connect { client_id: "Дев", username: .Some("u"), password: .Some([0u8, 255u8]), will: .Some(mqtt.Will { topic: "x/y", qos: .ExactlyOnce }) }),
+        mqtt.Packet.ConnAck { session_present: true, code: 0 },
+        mqtt.Packet.ConnAck { session_present: false, code: 5 },
+        mqtt.Packet.Publish(mqtt.Publish { topic: "датчик/темп", payload: [0u8, 1u8, 2u8], qos: .AtLeastOnce, id: 65535 }),
+        mqtt.Packet.PubAck { id: 1 }, mqtt.Packet.PubRec { id: 2 }, mqtt.Packet.PubRel { id: 3 }, mqtt.Packet.PubComp { id: 4 },
+        mqtt.Packet.Subscribe { id: 5, subs: [mqtt.Subscription { filter: "+/a" }, mqtt.Subscription { filter: "#", qos: .ExactlyOnce }] },
+        mqtt.Packet.SubAck { id: 5, granted: [Option<mqtt.QoS>.None, .Some(mqtt.QoS.AtMostOnce)] },
+        mqtt.Packet.Unsubscribe { id: 6, filters: ["a", "b/+"] },
+        mqtt.Packet.UnsubAck { id: 6 },
+        mqtt.Packet.PingReq, mqtt.Packet.PingResp, mqtt.Packet.Disconnect,
+    ]
+    let ok = 0u64
+    for p in all {
+        let bytes = mqtt.encode(p) ?? []
+        let back = mqtt.decode(bytes, mqtt.Limits {}) ?? Option<(mqtt.Packet, u64)>.None
+        if back is .Some((q, used)) {
+            if q == p && used == bytes.len() { ok = ok + 1 }
+        }
+    }
+    assert ok == 16
+}
+
+test "two packets in one buffer, and a packet split anywhere" {
+    let buf = hex("d0 00 30 03 00 01 74")
+    let first = mqtt.decode(buf, mqtt.Limits {}) ?? Option<(mqtt.Packet, u64)>.None
+    let used = match first { .Some((p, u)) => if p == mqtt.Packet.PingResp { u } else { 0 }, .None => 0 }
+    assert used == 2
+    let whole = hex("30 03 00 01 74")
+    for cut in 0u64..whole.len() {
+        let part = mqtt.decode(whole[0..cut], mqtt.Limits {}) ?? .Some((mqtt.Packet.PingReq, 99))
+        assert part.is_none()
+    }
+}
+
+// Strict decoding: refuse, never guess
+
+test "reserved flags, QoS 3, DUP on QoS 0, packet id 0 and unknown codes are malformed" {
+    assert decode_err("80 05 00 01 00 01 61") == .Some(mqtt.ErrorKind.Malformed)      // SUBSCRIBE flags must be 0010
+    assert decode_err("41 02 00 01") == .Some(mqtt.ErrorKind.Malformed)               // PUBACK flags must be 0000
+    assert decode_err("36 05 00 01 74 00 01") == .Some(mqtt.ErrorKind.Malformed)      // QoS 3
+    assert decode_err("38 03 00 01 74") == .Some(mqtt.ErrorKind.Malformed)            // DUP on QoS 0
+    assert decode_err("32 05 00 01 74 00 00") == .Some(mqtt.ErrorKind.Malformed)      // packet id 0
+    assert decode_err("40 02 00 00") == .Some(mqtt.ErrorKind.Malformed)               // PUBACK id 0
+    assert decode_err("20 02 00 06") == .Some(mqtt.ErrorKind.Malformed)               // CONNACK code 6
+    assert decode_err("20 02 01 05") == .Some(mqtt.ErrorKind.Malformed)               // session present on refusal
+    assert decode_err("20 02 02 00") == .Some(mqtt.ErrorKind.Malformed)               // CONNACK reserved bit
+    assert decode_err("90 03 00 01 03") == .Some(mqtt.ErrorKind.Malformed)            // SUBACK code 3
+    assert decode_err("00 00") == .Some(mqtt.ErrorKind.Malformed)                     // type 0
+    assert decode_err("f0 00") == .Some(mqtt.ErrorKind.Malformed)                     // type 15
+    assert decode_err("82 02 00 01") == .Some(mqtt.ErrorKind.Malformed)               // SUBSCRIBE without filters
+}
+
+test "lengths must be minimal, at most four bytes, and match the content exactly" {
+    assert decode_err("c0 80 00") == .Some(mqtt.ErrorKind.Malformed)                  // 0 in two bytes
+    assert decode_err("30 ff ff ff ff 01") == .Some(mqtt.ErrorKind.Malformed)         // five bytes
+    assert decode_err("c0 01 00") == .Some(mqtt.ErrorKind.Malformed)                  // PINGREQ with a body
+    assert decode_err("40 03 00 01 00") == .Some(mqtt.ErrorKind.Malformed)            // PUBACK too long
+    assert decode_err("30 04 00 05 74 74") == .Some(mqtt.ErrorKind.Malformed)         // topic runs past the packet
+    assert decode_err("10 0c 00 04 4d 51 54 54 03 02 00 3c 00 00") == .Some(mqtt.ErrorKind.Malformed)   // level 3
+    assert decode_err("10 0c 00 04 4d 51 54 54 04 03 00 3c 00 00") == .Some(mqtt.ErrorKind.Malformed)   // reserved flag
+    assert decode_err("10 0c 00 04 4d 51 54 54 04 42 00 3c 00 00") == .Some(mqtt.ErrorKind.Malformed)   // password, no user
+}
+
+test "topic names: UTF-8, no U+0000, no wildcards" {
+    assert decode_err("30 04 00 02 c3 28") == .Some(mqtt.ErrorKind.InvalidString)     // invalid UTF-8
+    assert decode_err("30 04 00 02 61 00") == .Some(mqtt.ErrorKind.InvalidString)     // U+0000
+    assert decode_err("30 05 00 03 61 2f 2b") == .Some(mqtt.ErrorKind.InvalidTopic)   // a/+
+    assert decode_err("30 02 00 00") == .Some(mqtt.ErrorKind.InvalidTopic)            // empty
+    let m = decoded("30 07 00 03 61 2f 62 68 69")
+    let ok = match m { .Some(mqtt.Packet.Publish(p)) => p.topic == "a/b" && p.text() == "hi", _ => false }
+    assert ok
+}
+
+test "a packet over the limit fails from its header, before the body arrives" {
+    let r = try mqtt.decode(hex("30 ff ff ff 7f"), mqtt.Limits {})
+    assert kind_of(match r { .Ok(_) => .Ok(()), .Err(e) => .Err(e) }) == .Some(mqtt.ErrorKind.TooLarge)
+    let small = try mqtt.decode(hex("30 0b 00 01 74"), mqtt.Limits { max_packet: 12 })
+    assert kind_of(match small { .Ok(_) => .Ok(()), .Err(e) => .Err(e) }) == .Some(mqtt.ErrorKind.TooLarge)
+}
+
+// Topics and filters (§4.7)
+
+test "filters: + fills a level, # ends the filter" {
+    let good: [str; 8] = ["a/+/c", "#", "+", "a/#", "/", "+/+", "/+", "sport/tennis/#"]
+    for f in good { assert kind_of(try mqtt.check_filter(f)).is_none() }
+    let bad: [str; 6] = ["a+", "a/#/b", "#a", "a/b#", "++", "a/+b"]
+    for f in bad { assert kind_of(try mqtt.check_filter(f)) == .Some(mqtt.ErrorKind.InvalidTopic) }
+    assert kind_of(try mqtt.check_topic("a/+")) == .Some(mqtt.ErrorKind.InvalidTopic)
+    assert kind_of(try mqtt.check_topic("")) == .Some(mqtt.ErrorKind.InvalidTopic)
+}
+
+test "topic matching follows the spec's examples" {
+    assert mqtt.topic_matches("sport/tennis/player1/#", "sport/tennis/player1")
+    assert mqtt.topic_matches("sport/tennis/player1/#", "sport/tennis/player1/ranking")
+    assert mqtt.topic_matches("sport/#", "sport")
+    assert mqtt.topic_matches("#", "a/b/c")
+    assert mqtt.topic_matches("sport/tennis/+", "sport/tennis/player1")
+    assert !mqtt.topic_matches("sport/tennis/+", "sport/tennis/player1/ranking")
+    assert !mqtt.topic_matches("sport/+", "sport")
+    assert mqtt.topic_matches("sport/+", "sport/")
+    assert mqtt.topic_matches("+/+", "/finance")
+    assert mqtt.topic_matches("/+", "/finance")
+    assert !mqtt.topic_matches("+", "/finance")
+    assert !mqtt.topic_matches("#", "$$SYS/uptime")
+    assert !mqtt.topic_matches("+/uptime", "$$SYS/uptime")
+    assert mqtt.topic_matches("$$SYS/#", "$$SYS/uptime")
+    assert !mqtt.topic_matches("a/b", "a/b/c")
+}
+
+// The client
+
+test "connect, subscribe, and receive QoS 0 and 1 messages" {
+    let c = mqtt.Client.new(cfg(), .Tls, 0) ?? panic_client()
+    assert to_hex(c.take_output()) == "10 10 00 04 4d 51 54 54 04 02 00 3c 00 04 64 65 76 31"
+    assert !c.is_connected()
+    c.receive(hex("20 02 01 00"), 5) ?? ()
+    assert c.is_connected()
+    assert c.next_event() == .Some(mqtt.Event.Connected { session_present: true })
+    let id = c.subscribe([mqtt.Subscription { filter: "s/#", qos: .AtLeastOnce }], 6) ?? 0
+    assert id == 1
+    assert to_hex(c.take_output()) == "82 08 00 01 00 03 73 2f 23 01"
+    c.receive(hex("90 03 00 01 01"), 7) ?? ()
+    assert c.next_event() == .Some(mqtt.Event.Subscribed { id: 1, granted: [.Some(mqtt.QoS.AtLeastOnce)] })
+    // A QoS 0 and a QoS 1 message in one read; the QoS 1 one is acknowledged.
+    c.receive(hex("30 04 00 01 73 30 32 06 00 01 73 00 07 31"), 8) ?? ()
+    let e1 = c.next_event()
+    let e2 = c.next_event()
+    let ok1 = match e1 { .Some(mqtt.Event.Message(m)) => m.text() == "0" && m.qos == .AtMostOnce, _ => false }
+    let ok2 = match e2 { .Some(mqtt.Event.Message(m)) => m.text() == "1" && m.id == 7, _ => false }
+    assert ok1
+    assert ok2
+    assert c.next_event().is_none()
+    assert to_hex(c.take_output()) == "40 02 00 07"
+}
+
+test "an incoming QoS 2 message is delivered once, however often the broker resends it" {
+    let c = connected()
+    c.receive(hex("34 06 00 01 73 00 09 78"), 1) ?? ()
+    c.receive(hex("3c 06 00 01 73 00 09 78"), 2) ?? ()     // DUP resend before PUBREL
+    let first = c.next_event()
+    assert first.is_some()
+    assert c.next_event().is_none()
+    assert to_hex(c.take_output()) == "50 02 00 09 50 02 00 09"
+    c.receive(hex("62 02 00 09"), 3) ?? ()
+    assert to_hex(c.take_output()) == "70 02 00 09"
+    // After PUBREL the id is free again: a new message with it is a new message.
+    c.receive(hex("34 06 00 01 73 00 09 79"), 4) ?? ()
+    assert c.next_event().is_some()
+}
+
+test "outgoing QoS 1 and QoS 2 messages report Published when the broker has them" {
+    let c = connected()
+    let id1 = c.publish(mqtt.Publish { topic: "t", payload: std.bytes.of_str("a"), qos: .AtLeastOnce }, 1) ?? 0
+    let id2 = c.publish(mqtt.Publish { topic: "t", payload: std.bytes.of_str("b"), qos: .ExactlyOnce }, 1) ?? 0
+    let id0 = c.publish(mqtt.Publish { topic: "t", payload: std.bytes.of_str("c") }, 1) ?? 99
+    assert id1 == 1
+    assert id2 == 2
+    assert id0 == 0
+    assert to_hex(c.take_output()) == "32 06 00 01 74 00 01 61 34 06 00 01 74 00 02 62 30 04 00 01 74 63"
+    c.receive(hex("40 02 00 01"), 2) ?? ()
+    assert c.next_event() == .Some(mqtt.Event.Published { id: 1 })
+    c.receive(hex("50 02 00 02"), 3) ?? ()
+    assert c.next_event().is_none()
+    assert to_hex(c.take_output()) == "62 02 00 02"
+    c.receive(hex("70 02 00 02"), 4) ?? ()
+    assert c.next_event() == .Some(mqtt.Event.Published { id: 2 })
+}
+
+test "a refused connection fails with the broker's code and closes the client" {
+    let c = mqtt.Client.new(cfg(), .Tls, 0) ?? panic_client()
+    let r = try c.receive(hex("20 02 00 05"), 1)
+    let ok = match r { .Err(e) => e.kind == .Refused && e.code == 5 && e.detail == "not authorized", .Ok(_) => false }
+    assert ok
+    assert c.is_closed()
+    assert kind_of(try c.receive(hex("d0 00"), 2)) == .Some(mqtt.ErrorKind.Misuse)
+}
+
+test "a password never goes over a plaintext transport" {
+    let with_pw = mqtt.Config { client_id: "d", username: .Some("u"), password: .Some("secret") }
+    let r = try mqtt.Client.new(with_pw, .Plaintext, 0)
+    let refused = match r { .Err(e) => e.kind == .InvalidConfig, .Ok(_) => false }
+    assert refused
+    let user_only = mqtt.Config { client_id: "d", username: .Some("u") }
+    let r2 = try mqtt.Client.new(user_only, .Plaintext, 0)
+    assert r2 is .Ok(_)
+    let no_user = mqtt.Config { client_id: "d", password: .Some("secret") }
+    let r3 = try mqtt.Client.new(no_user, .Tls, 0)
+    let refused3 = match r3 { .Err(e) => e.kind == .InvalidConfig, .Ok(_) => false }
+    assert refused3
+}
+
+test "publishing before CONNACK or after disconnect is a Misuse" {
+    let c = mqtt.Client.new(cfg(), .Tls, 0) ?? panic_client()
+    let early = try c.publish(mqtt.Publish { topic: "t" }, 0)
+    assert (match early { .Err(e) => e.kind == .Misuse, .Ok(_) => false })
+    let d = connected()
+    d.disconnect(1) ?? ()
+    assert to_hex(d.take_output()) == "e0 00"
+    assert d.is_closed()
+    let late = try d.subscribe([mqtt.Subscription { filter: "a" }], 2)
+    assert (match late { .Err(e) => e.kind == .Misuse, .Ok(_) => false })
+    let e = connected()
+    let bad_topic = try e.publish(mqtt.Publish { topic: "a/#" }, 0)
+    assert (match bad_topic { .Err(e) => e.kind == .InvalidTopic, .Ok(_) => false })
+}
+
+test "a broker that breaks the protocol closes the connection" {
+    let scripts: [str; 7] = [
+        "40 02 00 05",                 // PUBACK for nothing
+        "70 02 00 05",                 // PUBCOMP for nothing
+        "90 03 00 05 00",              // SUBACK for nothing
+        "82 06 00 01 00 01 61 00",     // SUBSCRIBE: only clients send it
+        "10 0c 00 04 4d 51 54 54 04 02 00 3c 00 00",   // CONNECT
+        "20 02 00 00",                 // a second CONNACK
+        "c0 00",                       // PINGREQ
+    ]
+    for s in scripts {
+        let c = connected()
+        assert kind_of(try c.receive(hex(s), 1)) == .Some(mqtt.ErrorKind.ProtocolViolation)
+        assert c.is_closed()
+    }
+    let pre = mqtt.Client.new(cfg(), .Tls, 0) ?? panic_client()
+    assert kind_of(try pre.receive(hex("d0 00"), 1)) == .Some(mqtt.ErrorKind.ProtocolViolation)
+    // SUBACK with a different number of codes than filters asked for.
+    let s = connected()
+    let _ = s.subscribe([mqtt.Subscription { filter: "a" }, mqtt.Subscription { filter: "b" }], 1) ?? 0
+    assert kind_of(try s.receive(hex("90 03 00 01 00"), 2)) == .Some(mqtt.ErrorKind.ProtocolViolation)
+}
+
+test "keep-alive pings after silence and gives up on a silent broker" {
+    let c = connected()
+    assert c.next_tick() == 60000
+    c.tick(59999) ?? ()
+    assert !c.has_output()
+    c.tick(60000) ?? ()
+    assert to_hex(c.take_output()) == "c0 00"
+    assert c.next_tick() == 120000
+    c.receive(hex("d0 00"), 60100) ?? ()
+    c.tick(120000) ?? ()
+    assert to_hex(c.take_output()) == "c0 00"
+    assert kind_of(try c.tick(180000)) == .Some(mqtt.ErrorKind.KeepAliveTimeout)
+    assert c.is_closed()
+    // Sending anything counts as activity.
+    let d = connected()
+    let _ = d.publish(mqtt.Publish { topic: "t" }, 50000) ?? 0
+    let _ = d.take_output()
+    d.tick(60000) ?? ()
+    assert !d.has_output()
+    assert d.next_tick() == 110000
+}
+
+test "in-flight limits stop a flood either way" {
+    let c = mqtt.Client.new(mqtt.Config { client_id: "d", max_inflight: 2 }, .Tls, 0) ?? panic_client()
+    c.receive(hex("20 02 00 00"), 0) ?? ()
+    let _ = c.publish(mqtt.Publish { topic: "t", qos: .AtLeastOnce }, 0) ?? 0
+    let _ = c.publish(mqtt.Publish { topic: "t", qos: .AtLeastOnce }, 0) ?? 0
+    let third = try c.publish(mqtt.Publish { topic: "t", qos: .AtLeastOnce }, 0)
+    assert (match third { .Err(e) => e.kind == .TooManyInflight, .Ok(_) => false })
+    c.receive(hex("40 02 00 01"), 1) ?? ()
+    let fourth = c.publish(mqtt.Publish { topic: "t", qos: .AtLeastOnce }, 0) ?? 0
+    assert fourth == 3
+    // A broker that opens QoS 2 messages without ever releasing them.
+    let d = mqtt.Client.new(mqtt.Config { client_id: "d", max_inflight: 2 }, .Tls, 0) ?? panic_client()
+    d.receive(hex("20 02 00 00"), 0) ?? ()
+    d.receive(hex("34 05 00 01 74 00 01 34 05 00 01 74 00 02"), 1) ?? ()
+    assert kind_of(try d.receive(hex("34 05 00 01 74 00 03"), 2)) == .Some(mqtt.ErrorKind.TooManyInflight)
+}
+
+test "packet ids skip ids in use and wrap after 65535" {
+    let c = connected()
+    let ids: Vec<u64> = []
+    for _ in 0u64..3 { ids.push(c.publish(mqtt.Publish { topic: "t", qos: .AtLeastOnce }, 0) ?? 0) }
+    assert ids == [1, 2, 3]
+    c.receive(hex("40 02 00 02"), 0) ?? ()
+    // Walk the counter round to 65535, acknowledging as we go, while 1 and 3 stay in flight.
+    let last = 0u64
+    for _ in 0u64..65532 {
+        last = c.publish(mqtt.Publish { topic: "t", qos: .AtLeastOnce }, 0) ?? 0
+        let ack = std.bytes.Bytes.new()
+        ack.push_byte(64u8)
+        ack.push_byte(2u8)
+        ack.push_byte((last / 256).to_u8())
+        ack.push_byte((last % 256).to_u8())
+        c.receive(ack.view_of(), 0) ?? ()
+    }
+    assert last == 65535
+    let next = c.publish(mqtt.Publish { topic: "t", qos: .AtLeastOnce }, 0) ?? 0
+    assert next == 2
+}
+
+// Robustness: anything a broker sends
+
+priv const BROKER_BITS: [str; 16] = [
+    "20 02 00 00", "20 02 01 00", "20 02 00 04", "30 04 00 01 74 78", "32 06 00 01 74 00 01 78",
+    "34 06 00 01 74 00 02 78", "3c 06 00 01 74 00 02 78", "62 02 00 02", "40 02 00 01", "50 02 00 01",
+    "70 02 00 01", "90 03 00 01 01", "b0 02 00 02", "d0 00", "ff", "30 80",
+]
+
+test "whatever a broker sends, the client never traps and only sends valid packets" (seed: u64, mut t: std.Tape) {
+    let c = mqtt.Client.new(mqtt.Config { client_id: "f", max_inflight: 4 }, .Tls, 0) ?? panic_client()
+    let sent = std.bytes.Bytes.new()
+    sent.push_bytes(c.take_output())
+    let now = 0u64
+    for _ in 0..t.pick(40) {
+        now = now + t.pick(40000)
+        let k = t.pick(BROKER_BITS.len() + 4)
+        if k < BROKER_BITS.len() {
+            let _ = try c.receive(hex(BROKER_BITS[k]), now)
+        } else if k == BROKER_BITS.len() {
+            let _ = try c.publish(mqtt.Publish { topic: "o", qos: mqtt.QoS.from_level(t.pick(3)) ?? .AtMostOnce }, now)
+        } else if k == BROKER_BITS.len() + 1 {
+            let _ = try c.subscribe([mqtt.Subscription { filter: "s/#" }], now)
+        } else if k == BROKER_BITS.len() + 2 {
+            let _ = try c.tick(now)
+        } else {
+            let b: Vec<u8> = [t.pick(256).to_u8()]
+            let _ = try c.receive(b, now)
+        }
+        while c.next_event().is_some() {}
+        sent.push_bytes(c.take_output())
+    }
+    // Everything the client wrote is a sequence of packets it would accept itself.
+    let rest = sent.view_of()
+    let at = 0u64
+    let valid = loop {
+        if at == rest.len() { break true }
+        let r = try mqtt.decode(rest[at..rest.len()], mqtt.Limits {})
+        match move r {
+            .Ok(.Some((_, used))) => at = at + used,
+            _ => break false,
+        }
+    }
+    assert valid
+}
+
+test "any bytes the decoder accepts re-encode to exactly the same bytes" (seed: u64, mut t: std.Tape) {
+    let first: [u8; 16] = [16u8, 32u8, 48u8, 50u8, 52u8, 61u8, 64u8, 80u8, 98u8, 112u8, 130u8, 144u8, 162u8, 176u8, 192u8, 224u8]
+    let body = std.bytes.Bytes.new()
+    for _ in 0..t.pick(24) {
+        let k = t.pick(6)
+        if k == 0 { body.push_byte(t.pick(256).to_u8()) }
+        else if k == 1 { body.push_byte(t.pick(8).to_u8()) }
+        else if k == 2 { body.push_str("MQTT") }
+        else if k == 3 { body.push_byte(4u8) }
+        else if k == 4 { body.push_byte(0u8) }
+        else { body.push_str("a/") }
+    }
+    // The header, with the length either minimal or padded by a needless continuation byte:
+    // two spellings of one packet, of which only the minimal one may be accepted.
+    let buf = std.bytes.Bytes.new()
+    buf.push_byte(first[t.pick(16)])
+    let n = if t.pick(4) == 0 { t.pick(300) } else { body.len() }
+    let digits: Vec<u64> = []
+    let left = n
+    loop {
+        digits.push(left % 128)
+        left = left / 128
+        if left == 0 { break }
+    }
+    if t.pick(3) == 0 && digits.len() < 4 { digits.push(0) }
+    for d in 0u64..digits.len() {
+        let more = d + 1 < digits.len()
+        buf.push_byte((digits[d] + (if more { 128u64 } else { 0u64 })).to_u8())
+    }
+    buf.push_bytes(body.view_of())
+    let r = try mqtt.decode(buf.view_of(), mqtt.Limits {})
+    let same = match move r {
+        .Ok(.Some((p, used))) => {
+            let again = mqtt.encode(p) ?? []
+            std.bytes.eq(again, buf.view_of()[0..used])
+        }
+        _ => true,
+    }
+    assert same
+}

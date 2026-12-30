@@ -1,0 +1,47 @@
+// Lab only. Sample outside the UI observer event loop. rusage_info_v4
+// includes bytes resident and macOS's physical footprint accounting.
+namespace sampler
+extern service Family {
+ fn children(parent:i32,@ptr mut pids:[i32],size:i32) -> i32 = "proc_listchildpids"
+}
+fn inspect(pid:i32) -> (u64,u64,u64) needs { sounding.Mac } {
+ let stats=Vec.filled<u64>(40,0)
+ if pid<=0 || sounding.Mac.usage(pid,4,mut stats)!=0 { return (0,0,0) }
+ (stats[8]/1024,stats[9]/1024,stats[30]/1024)
+}
+fn number(s:str) -> i32 { (std.num.parse_u64(s) ?? 0).to_i32() }
+pub fn main() {
+ provide { Family,sounding.Mac,std.sys.Host } {
+    let args=std.os.args()
+    if args.len()!=4 {return}
+    let root=number(args[0])
+    let server=number(args[1])
+    let witness=number(args[2])
+    let driver=number(args[3])
+    loop {
+        let when=sounding.Mac.now(0)/1000000
+        let base=inspect(root)
+        if base.0==0 {break}
+        let queue:Vec<i32> = [root]
+        let rss=0u64
+        let phys=0u64
+        let i=0u64
+        while i<queue.len() {
+            let children=Vec.filled<i32>(128,0)
+            let n=Family.children(queue[i],mut children,512)
+            if n>0 {
+                for pid in children {
+                    if pid<=0 || queue.contains(pid) {continue}
+                    let use=inspect(pid)
+                    rss+=use.0
+                    phys+=use.1
+                    queue.push(pid)
+                }
+            }
+            i+=1
+        }
+        std.sys.Stdio.eprintln("$when ${base.0} $rss ${queue.len()-1} ${inspect(server).0} ${inspect(witness).0} ${inspect(driver).0} ${base.1} $phys ${base.2}")
+        let _=sounding.Mac.sleep(50000)
+    }
+ }
+}

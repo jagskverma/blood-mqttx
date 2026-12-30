@@ -1,0 +1,116 @@
+[
+  {
+    "id": "check-0-batch",
+    "n": 10000,
+    "hashes": {
+      "batch": "7eb04ea5c56b92024b73b633da0b90b5f8667af14964de2982251160a5c7dd9d"
+    }
+  },
+  {
+    "id": "check-0-blood",
+    "n": 10000,
+    "hashes": {
+      "blood": "afeb17b07452b5fe5a222a03d9d73d1191931698133a01872f69d53cea0a176d"
+    }
+  },
+  {
+    "id": "check-0-rust",
+    "n": 10000,
+    "hashes": {
+      "rust": "7eb04ea5c56b92024b73b633da0b90b5f8667af14964de2982251160a5c7dd9d"
+    }
+  },
+  {
+    "id": "check-1-batch",
+    "n": 1000000,
+    "hashes": {
+      "witness": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8",
+      "batch": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "check-1-blood",
+    "n": 1000000,
+    "hashes": {
+      "witness": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8",
+      "blood": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "check-1-extended",
+    "n": 25000000,
+    "hashes": {
+      "blood": "035443697271b4ca5c666b56b028ac1bbcad27637f5fab1a8ed8b75043abfc9f"
+    }
+  },
+  {
+    "id": "check-1-rust",
+    "n": 1000000,
+    "hashes": {
+      "witness": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8",
+      "rust": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "check-2-batch",
+    "n": 1000000,
+    "hashes": {
+      "witness": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8",
+      "batch": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "check-2-blood",
+    "n": 1000000,
+    "hashes": {
+      "witness": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8",
+      "blood": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "check-2-extended",
+    "n": 25000000,
+    "hashes": {
+      "blood": "035443697271b4ca5c666b56b028ac1bbcad27637f5fab1a8ed8b75043abfc9f"
+    }
+  },
+  {
+    "id": "check-2-rust",
+    "n": 1000000,
+    "hashes": {
+      "witness": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8",
+      "rust": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "check-3-batch",
+    "n": 1000000,
+    "hashes": {
+      "witness": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8",
+      "batch": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "check-3-blood",
+    "n": 1000000,
+    "hashes": {
+      "witness": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8",
+      "blood": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "check-3-extended",
+    "n": 25000000,
+    "hashes": {
+      "blood": "035443697271b4ca5c666b56b028ac1bbcad27637f5fab1a8ed8b75043abfc9f"
+    }
+  },
+  {
+    "id": "check-3-rust",
+    "n": 1000000,
+    "hashes": {
+      "witness": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8",
+      "rust": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  }
+]

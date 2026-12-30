@@ -1,0 +1,60 @@
+namespace limits
+extern service Base {
+ fn info(@ptr mut data:[u32]) -> i32 = "mach_timebase_info"
+}
+// rusage_info_v4 reports CPU in absolute ticks on this platform. The
+// adapter stored those raw counters under userNS/systemNS. Scale here.
+fn nano(ticks:u64) -> u64 needs {Base} {
+ let ratio=Vec.filled<u32>(2,0)
+ assert Base.info(mut ratio)==0
+ ticks*ratio[0].to_u64()/ratio[1].to_u64()
+}
+fn trial(id:str) -> str needs {std.sys.Fs,Base} fails {std.sys.IoError,std.json.Bad} {
+ let root=std.json.Cursor.new(std.sys.Fs.read("evidence/limit/$id.json")?)
+ assert root.field("ok")?.as_bool()?
+ let n=root.field("total")?.as_u64()?
+ let start=root.field("begin")?.as_u64()?
+ let sent=root.field("sent")?.as_u64()?-start
+ let broker=0u64
+ if (try root.field("server0")) is .Ok(first) {
+    let last=root.field("server1")?
+    for f in ["userNS","systemNS"] {broker+=last.field(f)?.as_u64()?-first.field(f)?.as_u64()?}
+ }
+ let elapsed=0u64
+ let user=0u64
+ let kernel=0u64
+ let calls=0u64
+ let ctx=0u64
+ let peak=0u64
+ let high=0u64
+ let server=0u64
+ let bytes=0u64
+ if root.field("kind")?.as_str()?=="drain" {
+    elapsed=root.field("drain")?.as_u64()?-start
+ } else {
+    let c=root.field("clients")?.index(0)?
+    elapsed=c.field("complete")?.as_u64()?
+    bytes=c.field("bytes")?.as_u64()?
+    let pre=c.field("before")?
+    let post=c.field("after")?
+    user=post.field("userNS")?.as_u64()?-pre.field("userNS")?.as_u64()?
+    kernel=post.field("systemNS")?.as_u64()?-pre.field("systemNS")?.as_u64()?
+    calls=post.field("unixCalls")?.as_u64()?-pre.field("unixCalls")?.as_u64()?
+    ctx=post.field("switches")?.as_u64()?-pre.field("switches")?.as_u64()?
+    high=post.field("high")?.as_u64()?/1024
+    let rss=c.field("rss")?
+    while true {
+        let .Some(row)=rss.next_elem()? else {break}
+        peak=std.num.max(peak,row.index(1)?.as_u64()?+row.index(2)?.as_u64()?)
+        server=std.num.max(server,row.index(4)?.as_u64()?)
+    }
+ }
+ let rate=n.to_f64()*1000000.0/elapsed.to_f64()
+ "$id,$n,$sent,$elapsed,$rate,$bytes,${nano(user)},${nano(kernel)},$calls,$ctx,$peak,$high,${nano(broker)},$server\n"
+}
+pub fn main() fails {std.sys.IoError,std.json.Bad} {
+ provide {std.sys.Host,Base} {
+    std.sys.Stdio.write_out("trial,n,publisher_us,completion_us,msg_s,output_B,user_ns,kernel_ns,unix_calls,context_switches,peak_RSS_KiB,peak_physical_KiB,broker_cpu_ns,broker_peak_KiB\n")?
+    for id in std.os.args() {std.sys.Stdio.write_out(trial(id)?)?}
+ }
+}

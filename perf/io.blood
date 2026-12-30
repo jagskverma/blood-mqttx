@@ -1,0 +1,23 @@
+// Replay all 483,374,614 archive JSON bytes to a regular file. No client,
+// conversion or MQTT processing. Use the same loop as the component test.
+namespace sounding
+pub fn main() fails {std.sys.IoError} {
+ provide {Mac,std.sys.Host} {
+    let b=std.sys.Fs.read(".lab/limit/hsl-standard.json")?
+    let widths=[65536u64,131072u64,262144u64,1048576u64,68000u64]
+    for i in 0..4u64 {
+        for j in 0..widths.len() {
+            let width=widths[(j+2*i)%widths.len()]
+            let start=Mac.now(6)
+            let pos=0u64
+            while pos<b.len() {
+                let take=std.num.min(width,b.len()-pos)
+                let n=Mac.write(1,b[pos..pos+take])
+                assert n>0
+                pos+=n.to_u64()
+            }
+            std.sys.Stdio.eprintln("$i,$width,${Mac.now(6)-start},$pos")
+        }
+    }
+ }
+}

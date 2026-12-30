@@ -1,0 +1,1 @@
+ratio=125/3 ticks=1200052 converted_ns=50002166 clock_ns=50000000

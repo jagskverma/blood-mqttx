@@ -1,0 +1,33 @@
+// Reproduce wall clock breakdowns from the instrumented subscriber logs.
+// Uninstrumented runs supply the headline rates.
+namespace stages
+pub fn main() fails {std.sys.IoError,std.json.Bad} {
+ provide {std.sys.Host} {
+    let label=std.os.args()[0].clone()
+    std.sys.Stdio.write_out("id,completion_ns,encode_ns,write_ns,other_ns,writes\n")?
+    for i in 1..=5u64 {
+        for k in ["oldmeter","newmeter"] {
+            let id="$label-$i-probe$k"
+            let src=std.sys.Fs.read("evidence/limit/$id.json")?
+            let row=std.json.Cursor.new(src).field("clients")?.index(0)?
+            let elapsed=row.field("complete")?.as_u64()?*1000
+            let part=row.field("stages")?
+            let encode=part.field("encode_ns")?.as_u64()?
+            let write=part.field("write_ns")?.as_u64()?
+            let n=part.field("writes")?.as_u64()?
+            assert encode>0 && write>0 && n>0 && elapsed>=encode+write
+            std.sys.Stdio.write_out("$id,$elapsed,$encode,$write,${elapsed-encode-write},$n\n")?
+        }
+    }
+    let src=std.sys.Fs.read("evidence/limit/$label-6-timed.json")?
+    let clients=std.json.Cursor.new(src).field("clients")?
+    for j in 0..2u64 {
+        let c=clients.index(j)?
+        let k=c.field("k")?.as_str()?
+        let lag=c.field("delay")?.decode<Vec<u64>>()?
+        lag.sort()
+        assert lag.len()==40
+        std.sys.Stdio.eprintln("$k n=40 p50_us=${lag[19]} p95_us=${lag[37]} max_us=${lag[39]}")
+    }
+ }
+}

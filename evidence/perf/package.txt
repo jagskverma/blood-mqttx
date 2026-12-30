@@ -1,0 +1,16 @@
+sounding-sub:
+	/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)
+d386a18a5f31e3538285a6ea8fe5dad52b9cadc0e24619f5ad353ccd2edba3df  Sounding-Sub-macOS-arm64.zip
+Archive:  Sounding-Sub-macOS-arm64.zip
+    testing: sounding-sub             OK
+    testing: USAGE.txt                OK
+    testing: MQTT-LICENSE.txt         OK
+No errors detected in compressed data of Sounding-Sub-macOS-arm64.zip.
+Archive:  Sounding-Sub-macOS-arm64.zip
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+   269113  12-30-2026 02:48   sounding-sub
+     1271  12-30-2026 02:48   USAGE.txt
+     1064  12-30-2026 02:48   MQTT-LICENSE.txt
+---------                     -------
+   271448                     3 files

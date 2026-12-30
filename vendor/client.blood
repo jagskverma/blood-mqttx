@@ -1,0 +1,372 @@
+/// The MQTT 3.1.1 client as a state machine without I/O: feed it bytes and the time, take the
+/// bytes it wants to write and the events it produced.
+namespace mqtt
+
+/// How the client's bytes travel. A password goes out only over `Tls`.
+@derive(Copy, Eq)
+pub enum Transport {
+    Tls
+    /// Only for a broker on the same machine or a trusted network. Refuses a password.
+    Plaintext
+}
+
+/// What the client connects with.
+pub struct Config {
+    /// Empty asks the broker to pick one (needs `clean_session`).
+    pub client_id: str
+    /// Start without the broker's stored subscriptions and queued messages for this client id.
+    pub clean_session: bool = true
+    /// Seconds of silence before a ping. 0 turns keep-alive off. At most 65,535.
+    pub keep_alive: u64 = 60
+    pub username: Option<str> = Option<str>.None
+    pub password: Option<str> = Option<str>.None
+    pub will: Option<Will> = Option<Will>.None
+    /// Most QoS 1/2 messages in flight in each direction, and most SUBSCRIBE/UNSUBSCRIBE
+    /// waiting for an answer. 1 to 65,535.
+    pub max_inflight: u64 = 32
+    pub limits: Limits = Limits {}
+}
+
+/// Something that happened, from `Client.next_event`.
+@derive(Eq)
+pub enum Event {
+    /// CONNACK accepted the connection. `session_present`: the broker kept an earlier session.
+    Connected { session_present: bool }
+    /// A message on a subscribed topic. QoS 2 messages arrive once even if the broker resends.
+    Message(Publish)
+    /// The broker has taken a QoS 1/2 message (PUBACK, or PUBCOMP for QoS 2).
+    Published { id: u64 }
+    /// SUBACK: the QoS granted for each filter, in order, or `.None` where refused.
+    Subscribed { id: u64, granted: Vec<Option<QoS>> }
+    Unsubscribed { id: u64 }
+}
+
+@derive(Copy, Eq)
+priv enum State { Connecting, Connected, Closed }
+
+/// An outgoing QoS 1/2 message waiting for the broker.
+@derive(Copy, Eq)
+priv enum Wait { PubAck, PubRec, PubComp }
+
+@derive(Copy)
+priv struct Inflight {
+    id: u64
+    wait: Wait
+}
+
+/// A SUBSCRIBE (`count` filters) or an UNSUBSCRIBE (`count` 0) waiting for its answer.
+@derive(Copy)
+priv struct Request {
+    id: u64
+    count: u64
+}
+
+pub struct Client {
+    priv state: State
+    priv out: std.bytes.Bytes
+    priv rx: std.bytes.Bytes
+    priv events: Vec<Event>
+    priv inflight: Vec<Inflight>
+    /// QoS 2 messages received and delivered, waiting for PUBREL.
+    priv incoming: Vec<u64>
+    priv requests: Vec<Request>
+    priv next_id: u64
+    priv keep_alive_ms: u64
+    priv last_sent: u64
+    priv ping_out: bool
+    priv ping_sent: u64
+    priv max_inflight: u64
+    priv limits: Limits
+}
+
+/// A client that has queued its CONNECT. Write `take_output()` to the connection, then feed
+/// replies to `receive` until `Event.Connected`. `now_ms` is any monotonic clock in ms. The
+/// password is encoded into the CONNECT and not kept.
+pub fn Client.new(cfg: Config, transport: Transport, now_ms: u64) -> Client fails { mqtt.Error } {
+    if cfg.password.is_some() && transport == .Plaintext {
+        fail mqtt.Error.new(.InvalidConfig, "password over a plaintext transport")
+    }
+    if cfg.max_inflight == 0 || cfg.max_inflight > 65535 { fail mqtt.Error.new(.InvalidConfig, "max_inflight must be 1..65535") }
+    let password: Option<Vec<u8>> = match cfg.password {
+        .Some(p) => .Some(std.bytes.of_str(p)),
+        .None => Option<Vec<u8>>.None,
+    }
+    let connect = Connect {
+        client_id: cfg.client_id.clone(),
+        clean_session: cfg.clean_session,
+        keep_alive: cfg.keep_alive,
+        username: cfg.username.clone(),
+        password,
+        will: cfg.will.clone(),
+    }
+    let bytes = std.bytes.Bytes.from_vec(encode(Packet.Connect(connect))?)
+    Client {
+        state: .Connecting,
+        out: bytes,
+        rx: std.bytes.Bytes.new(),
+        events: [],
+        inflight: [],
+        incoming: [],
+        requests: [],
+        next_id: 1,
+        keep_alive_ms: cfg.keep_alive * 1000,
+        last_sent: now_ms,
+        ping_out: false,
+        ping_sent: 0,
+        max_inflight: cfg.max_inflight,
+        limits: cfg.limits,
+    }
+}
+
+/// Has CONNACK accepted the connection, and is it still open.
+pub fn Client.is_connected(c: Client) -> bool { c.state == .Connected }
+
+/// Is the client finished: disconnected, refused, or failed. It sends nothing more.
+pub fn Client.is_closed(c: Client) -> bool { c.state == .Closed }
+
+/// Bytes to write to the connection, in order. Empty when there is nothing to send.
+pub fn Client.take_output(mut c: Client) -> Vec<u8> {
+    let taken = std.mem.replace(mut c.out, std.bytes.Bytes.new())
+    taken.into_vec()
+}
+
+/// Is there anything to write.
+pub fn Client.has_output(c: Client) -> bool { c.out.len() > 0 }
+
+/// Sounding extension. Move the complete FIFO without shifting the rest
+/// of the queue on every delivery.
+pub fn Client.take_events(mut c: Client) -> Vec<Event> {
+    std.mem.replace(mut c.events, Vec.new<Event>())
+}
+
+/// The next event, oldest first.
+pub fn Client.next_event(mut c: Client) -> Option<Event> {
+    if c.events.len() == 0 { return Option<Event>.None }
+    let r = try c.events.remove(0)
+    match move r {
+        .Ok(e) => .Some(e),
+        .Err(_) => Option<Event>.None,
+    }
+}
+
+/// When to call `tick` next, in the same clock as `now_ms`. `std.u64.MAX` when never.
+pub fn Client.next_tick(c: Client) -> u64 {
+    if c.keep_alive_ms == 0 || c.state != .Connected { return std.u64.MAX }
+    if c.ping_out { std.u64.saturating_add(c.ping_sent, c.keep_alive_ms) } else { std.u64.saturating_add(c.last_sent, c.keep_alive_ms) }
+}
+
+/// Keeps the connection alive: sends PINGREQ after `keep_alive` seconds without sending, and
+/// fails with `KeepAliveTimeout` when a ping goes unanswered as long.
+pub fn Client.tick(mut c: Client, now_ms: u64) fails { mqtt.Error } {
+    if c.keep_alive_ms == 0 || c.state != .Connected { return }
+    if c.ping_out {
+        if now_ms >= std.u64.saturating_add(c.ping_sent, c.keep_alive_ms) {
+            c.state = .Closed
+            fail mqtt.Error.new(.KeepAliveTimeout, "no PINGRESP")
+        }
+        return
+    }
+    if now_ms >= std.u64.saturating_add(c.last_sent, c.keep_alive_ms) {
+        c.send(Packet.PingReq, now_ms)?
+        c.ping_out = true
+        c.ping_sent = now_ms
+    }
+}
+
+/// Feeds bytes read from the connection. Any failure closes the client: drop the connection.
+pub fn Client.receive(mut c: Client, data: [u8], now_ms: u64) fails { mqtt.Error } {
+    if c.state == .Closed { fail mqtt.Error.new(.Misuse, "receive after close") }
+    let r = try receive_inner(mut c, data, now_ms)
+    if r is .Err(e) {
+        c.state = .Closed
+        fail e
+    }
+}
+
+priv fn receive_inner(mut c: Client, data: [u8], now_ms: u64) fails { mqtt.Error } {
+    c.rx.push_bytes(data)
+    // Sounding patch. Compact only the unfinished packet, once per read.
+    let offset = 0u64
+    while offset < c.rx.len() {
+        let got = decode(c.rx.view_of()[offset..c.rx.len()], c.limits)?
+        match move got {
+            .None => break,
+            .Some((p, used)) => {
+                offset += used
+                handle(mut c, move p, now_ms)?
+                if c.state == .Closed { break }
+            }
+        }
+    }
+    c.rx.consume(offset)
+}
+
+priv fn violation(detail: str) -> mqtt.Error {
+    mqtt.Error.new(.ProtocolViolation, detail)
+}
+
+priv fn handle(mut c: Client, move p: Packet, now_ms: u64) fails { mqtt.Error } {
+    if c.state == .Connecting {
+        match move p {
+            Packet.ConnAck { session_present, code } => {
+                if code != 0 {
+                    c.state = .Closed
+                    fail mqtt.Error { kind: .Refused, code, detail: refusal_text(code) }
+                }
+                c.state = .Connected
+                c.events.push(Event.Connected { session_present })
+            }
+            _ => fail violation("expected CONNACK"),
+        }
+        return
+    }
+    match move p {
+        Packet.Publish(m) => {
+            match m.qos {
+                QoS.AtMostOnce => c.events.push(Event.Message(m)),
+                QoS.AtLeastOnce => {
+                    let id = m.id
+                    c.events.push(Event.Message(m))
+                    c.send(Packet.PubAck { id }, now_ms)?
+                }
+                QoS.ExactlyOnce => {
+                    let id = m.id
+                    if !c.incoming.contains(id) {
+                        if c.incoming.len() >= c.max_inflight { fail mqtt.Error.new(.TooManyInflight, "incoming QoS 2") }
+                        c.incoming.push(id)
+                        c.events.push(Event.Message(m))
+                    }
+                    c.send(Packet.PubRec { id }, now_ms)?
+                }
+            }
+        }
+        Packet.PubAck { id } => {
+            let i = find_inflight(c, id)
+            if i == c.inflight.len() || c.inflight[i].wait != .PubAck { fail violation("PUBACK for no QoS 1 message") }
+            let _ = c.inflight.swap_remove(i) ?? Inflight { id, wait: .PubAck }
+            c.events.push(Event.Published { id })
+        }
+        Packet.PubRec { id } => {
+            let i = find_inflight(c, id)
+            if i == c.inflight.len() || c.inflight[i].wait == .PubAck { fail violation("PUBREC for no QoS 2 message") }
+            c.inflight[i] = Inflight { id, wait: .PubComp }
+            c.send(Packet.PubRel { id }, now_ms)?
+        }
+        Packet.PubComp { id } => {
+            let i = find_inflight(c, id)
+            if i == c.inflight.len() || c.inflight[i].wait != .PubComp { fail violation("PUBCOMP before PUBREC") }
+            let _ = c.inflight.swap_remove(i) ?? Inflight { id, wait: .PubComp }
+            c.events.push(Event.Published { id })
+        }
+        Packet.PubRel { id } => {
+            // Answered even for an id we do not hold: the broker may resend after a reconnect.
+            let i = index_of(c.incoming, id)
+            if i < c.incoming.len() { let _ = c.incoming.swap_remove(i) ?? id }
+            c.send(Packet.PubComp { id }, now_ms)?
+        }
+        Packet.SubAck { id, granted } => {
+            let i = find_request(c, id)
+            if i == c.requests.len() || c.requests[i].count != granted.len() { fail violation("SUBACK does not fit a SUBSCRIBE") }
+            let _ = c.requests.swap_remove(i) ?? Request { id, count: 0 }
+            c.events.push(Event.Subscribed { id, granted })
+        }
+        Packet.UnsubAck { id } => {
+            let i = find_request(c, id)
+            if i == c.requests.len() || c.requests[i].count != 0 { fail violation("UNSUBACK does not fit an UNSUBSCRIBE") }
+            let _ = c.requests.swap_remove(i) ?? Request { id, count: 0 }
+            c.events.push(Event.Unsubscribed { id })
+        }
+        Packet.PingResp => c.ping_out = false,
+        Packet.ConnAck { .. } => fail violation("second CONNACK"),
+        _ => fail violation("packet only a client sends"),
+    }
+}
+
+priv fn index_of(v: Vec<u64>, id: u64) -> u64 {
+    loop (i: u64 = 0) {
+        if i == v.len() || v[i] == id { break i }
+        continue(i + 1)
+    }
+}
+
+priv fn find_inflight(c: Client, id: u64) -> u64 {
+    loop (i: u64 = 0) {
+        if i == c.inflight.len() || c.inflight[i].id == id { break i }
+        continue(i + 1)
+    }
+}
+
+priv fn find_request(c: Client, id: u64) -> u64 {
+    loop (i: u64 = 0) {
+        if i == c.requests.len() || c.requests[i].id == id { break i }
+        continue(i + 1)
+    }
+}
+
+priv fn Client.send(mut c: Client, p: Packet, now_ms: u64) fails { mqtt.Error } {
+    let bytes = encode(p)?
+    c.out.push_bytes(bytes)
+    c.last_sent = now_ms
+}
+
+priv fn Client.ready(c: Client) fails { mqtt.Error } {
+    if c.state == .Connecting { fail mqtt.Error.new(.Misuse, "not connected yet: wait for Event.Connected") }
+    if c.state == .Closed { fail mqtt.Error.new(.Misuse, "client is closed") }
+}
+
+/// A packet id not in use, 1..65535.
+priv fn Client.alloc_id(mut c: Client) -> u64 {
+    loop {
+        let id = c.next_id
+        c.next_id = if id >= 65535 { 1 } else { id + 1 }
+        if find_inflight(c, id) == c.inflight.len() && find_request(c, id) == c.requests.len() { break id }
+    }
+}
+
+/// Publishes `m` and returns its packet id: 0 for QoS 0, else watch for `Event.Published`.
+pub fn Client.publish(mut c: Client, move m: Publish, now_ms: u64) -> u64 fails { mqtt.Error } {
+    c.ready()?
+    check_topic(m.topic)?
+    if m.qos == .AtMostOnce {
+        m.id = 0
+        m.dup = false
+        c.send(Packet.Publish(m), now_ms)?
+        return 0
+    }
+    if c.inflight.len() >= c.max_inflight { fail mqtt.Error.new(.TooManyInflight, "wait for Event.Published") }
+    let id = c.alloc_id()
+    m.id = id
+    m.dup = false
+    let wait = if m.qos == .AtLeastOnce { Wait.PubAck } else { Wait.PubRec }
+    c.send(Packet.Publish(m), now_ms)?
+    c.inflight.push(Inflight { id, wait })
+    id
+}
+
+/// Subscribes to `subs` and returns the packet id; `Event.Subscribed` brings the answer.
+pub fn Client.subscribe(mut c: Client, move subs: Vec<Subscription>, now_ms: u64) -> u64 fails { mqtt.Error } {
+    c.ready()?
+    if c.requests.len() >= c.max_inflight { fail mqtt.Error.new(.TooManyInflight, "too many unanswered requests") }
+    let id = c.alloc_id()
+    let count = subs.len()
+    c.send(Packet.Subscribe { id, subs }, now_ms)?
+    c.requests.push(Request { id, count })
+    id
+}
+
+/// Unsubscribes from `filters` and returns the packet id; `Event.Unsubscribed` confirms.
+pub fn Client.unsubscribe(mut c: Client, move filters: Vec<str>, now_ms: u64) -> u64 fails { mqtt.Error } {
+    c.ready()?
+    if c.requests.len() >= c.max_inflight { fail mqtt.Error.new(.TooManyInflight, "too many unanswered requests") }
+    let id = c.alloc_id()
+    c.send(Packet.Unsubscribe { id, filters }, now_ms)?
+    c.requests.push(Request { id, count: 0 })
+    id
+}
+
+/// Queues DISCONNECT, so the broker drops the will, and closes the client. Write the output,
+/// then close the connection. Does nothing on a closed client.
+pub fn Client.disconnect(mut c: Client, now_ms: u64) fails { mqtt.Error } {
+    if c.state == .Connected { c.send(Packet.Disconnect, now_ms)? }
+    c.state = .Closed
+}

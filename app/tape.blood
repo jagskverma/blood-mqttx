@@ -1,0 +1,177 @@
+namespace sounding
+// One append-only trace. Offsets point to headers. No payload index in RAM.
+// One u32 checkpoint per page. Cache the active tail separately from the
+// last historical page so replay and live traffic do not evict each other.
+const PAGE:u64=128
+const CAP:u64 = 134217728
+const MAX_ROWS:u64 = 1200000
+const UP:u8 = 1
+const DOWN:u8 = 2
+const RX:u8 = 3
+const TX:u8 = 4
+struct Row {
+ at:u64, kind:u8, topic:str="", body:Vec<u8> = [], qos:u64=0, retain:bool=false, dup:bool=false, id:u64=0
+}
+struct Tape {
+ f:u64, scratch:std.bytes.Bytes=std.bytes.Bytes.new(), size:u64=0, count:u64=0,
+ checkpoints:Vec<u32> = [], tail:Vec<u32> = [], page:Vec<u32> = [], pageStart:u64=MAX_ROWS, full:bool=false, end:u64=0, start:u64=0, dirty:bool=false, skipped:u64=0
+}
+fn uint(b:[u8], i:u64, n:u64) -> u64 {
+ let x = 0u64
+ for j in i..i+n { x=x*256+b[j].to_u64() }
+ x
+}
+fn mark(mut t:Tape, at:u64, n:u64) {
+ if t.count%PAGE==0 { t.checkpoints.push(t.size.to_u32()) }
+ let slot=t.count%(2*PAGE)
+ if slot<t.tail.len() { t.tail[slot]=t.size.to_u32() }
+ else { t.tail.push(t.size.to_u32()) }
+ t.count+=1
+ t.size+=n
+ t.end=at
+}
+fn openTape(path:str) -> Tape needs { Mac } {
+ let f = Mac.file(zstr(path),c"a+b")
+ if f!=0 && Mac.lock(Mac.fileno(f),6)!=0 {
+    let _=Mac.shut(f)
+    return Tape{f:0,full:true}
+ }
+ let t = Tape { f, full:true }
+ if f==0 || Mac.seek(f,0,2)!=0 { return t }
+ let total=Mac.tell(f)
+ if total<0 || total.to_u64()>CAP { return t }
+ let b=Vec.filled<u8>(20,0)
+ while t.size<total.to_u64() {
+    if t.count>=MAX_ROWS || Mac.seek(f,t.size.to_i64(),0)!=0 || Mac.get(mut b,1,20,f)!=20 { return t }
+    let n=uint(b,0,4)
+    let at=uint(b,4,8)
+    if n<20+uint(b,12,2) || n>1048610 || n+t.size>total.to_u64() || b[19]!=83 || b[16]<UP || b[16]>TX || b[17]>2 || at<t.end || at>1000000000000 { return t }
+    mark(mut t,at,n)
+ }
+ t.start=ms()
+ t.full=false
+ t
+}
+fn record(mut t:Tape,r:Row) needs { Mac } {
+ let n=20+r.topic.len()+r.body.len()
+ if t.full || t.size+n>CAP || t.count>=MAX_ROWS || n>1048610 || r.topic.len()>65535 {
+    t.full=true
+    t.skipped+=1
+    return
+ }
+ let b=std.mem.replace(mut t.scratch,std.bytes.Bytes.new())
+ b.clear()
+ b.push_u32_be(n.to_u32())
+ b.push_u64_be(r.at)
+ b.push_u16_be(r.topic.len().to_u16())
+ b.push_u16_be(r.id.to_u16())
+ b.push_byte(r.kind)
+ b.push_byte(r.qos.to_u8())
+ b.push_byte((if r.retain {1u8} else {0u8}) + (if r.dup {2u8} else {0u8}))
+ b.push_byte(83)
+ b.push_str(r.topic)
+ b.push_bytes(r.body)
+ if (!t.dirty && Mac.seek(t.f,0,2)!=0) || Mac.put(b,1,n,t.f)!=n { t.full=true; t.skipped+=1; return }
+ if n<=65536 { t.scratch=b }
+ mark(mut t,r.at,n)
+ t.dirty=true
+}
+fn flush(mut t:Tape) needs { Mac } {
+ if t.dirty {
+    if Mac.flush(t.f)!=0 { t.full=true }
+    t.dirty=false
+ }
+}
+// Historical pages are immutable. Walk at most PAGE headers on a cache miss.
+// stdio buffers neighboring reads. Skip over payloads without materializing them.
+fn readPage(mut t:Tape,base:u64) -> bool needs { Mac } {
+ let pos=t.checkpoints[base/PAGE].to_u64()
+ let limit=t.checkpoints[base/PAGE+1].to_u64()
+ let b=Vec.filled<u8>(4,0)
+ t.page.clear()
+ t.pageStart=MAX_ROWS
+ for _i in 0..PAGE {
+    if pos+20>limit || Mac.seek(t.f,pos.to_i64(),0)!=0 || Mac.get(mut b,1,4,t.f)!=4 { return false }
+    t.page.push(pos.to_u32())
+    let n=uint(b,0,4)
+    if n<20 || n>1048610 { return false }
+    pos+=n
+ }
+ if pos!=limit { return false }
+ t.page.push(limit.to_u32())
+ t.pageStart=base
+ true
+}
+fn fetch(mut t:Tape,i:u64) -> Option<Row> needs { Mac } {
+ if i>=t.count { return .None }
+ let off=0u64
+ let end=0u64
+ if i+2*PAGE>=t.count {
+    off=t.tail[i%(2*PAGE)].to_u64()
+    end=if i+1==t.count {t.size} else {t.tail[(i+1)%(2*PAGE)].to_u64()}
+ } else {
+    let base=i/PAGE*PAGE
+    if t.pageStart!=base && !readPage(mut t,base) { return .None }
+    off=t.page[i-base].to_u64()
+    end=t.page[i-base+1].to_u64()
+ }
+ if end<off+20 || end>off+1048610 { return .None }
+ let n=end-off
+ let b=Vec.filled<u8>(n,0)
+ if Mac.seek(t.f,off.to_i64(),0)!=0 || Mac.get(mut b,1,n,t.f)!=n { return .None }
+ let mid=20+uint(b,12,2)
+ if mid>n { return .None }
+ let topic=std.text.from_utf8_slice(b[20..mid]) ?? ""
+ .Some(Row { at:uint(b,4,8), kind:b[16], topic, body:b.slice(mid,n), qos:b[17].to_u64(), retain:b[18]%2==1, dup:b[18]>=2, id:uint(b,14,2) })
+}
+// A private in-process broker. The publisher and a wildcard observer run on
+// virtual time. Retained payloads reference trace rows. No sockets or client.
+@derive(Copy,Eq)
+struct Delivery { source:u64, at:u64, restored:bool }
+struct Deck {
+ cursor:u64=0, now:u64=0, running:bool=false, speed:u64=1, filter:str="",
+ online:bool=false, sessions:u64=0, delivered:u64=0, redelivered:u64=0, duplicates:u64=0,
+ retained:Map<str,u64> = Map.new<str,u64>(), inbox:Vec<Delivery> = []
+}
+// One bounded subscriber mailbox. A delivery references an immutable trace
+// record. A resumed subscriber sees the latest value per retained topic.
+fn deliver(mut d:Deck,source:u64,at:u64,restored:bool) {
+ let item=Delivery{source,at,restored}
+ if d.inbox.len()==40 { d.inbox[d.delivered%40]=item }
+ else { d.inbox.push(item) }
+ d.delivered+=1
+ if restored { d.redelivered+=1 }
+}
+fn route(mut d:Deck,r:Row) {
+ if r.kind==UP {
+    d.online=true
+    d.sessions+=1
+    let ids=Vec.new<u64>()
+    for key in d.retained.keys_view() { ids.push(d.retained.get(key) ?? 0) }
+    for id in ids { deliver(mut d,id,r.at,true) }
+ } else if r.kind==DOWN {
+    d.online=false
+ } else if d.filter.is_empty() || mqtt.topic_matches(d.filter,r.topic) {
+    if r.retain {
+        if r.body.is_empty() { let _=d.retained.remove(r.topic) }
+        else { d.retained.insert(r.topic.clone(),d.cursor) }
+    }
+    if d.online {
+        let i=d.cursor
+        deliver(mut d,i,r.at,false)
+        if r.dup { d.duplicates+=1 }
+
+    }
+ }
+ d.cursor+=1
+}
+fn advance(mut d:Deck,mut t:Tape,step:bool,delta:u64) needs { Mac } {
+ if !step { d.now=std.num.min(t.end,d.now+delta*d.speed) }
+ for _i in 0..4096 {
+    let .Some(r)=fetch(mut t,d.cursor) else { d.running=false; break }
+    if step { d.now=r.at } else if r.at>d.now { break }
+    route(mut d,r)
+    if step { break }
+ }
+ if d.cursor==t.count { d.running=false }
+}

@@ -1,0 +1,10 @@
+.lab/
+Sounding.app/
+/sounding-sub
+
+.DS_Store
+__pycache__/
+*.pyc
+.blood/
+/*.zip
+/*.st

@@ -1,0 +1,91 @@
+// Isolate JSON construction and regular-file writes. No network or disk
+// reads in timed regions. Run the same encoder used by the subscriber.
+namespace sounding
+fn loadRows(input:[u8]) -> Vec<Row> {
+ let i=0u64
+ let rows=Vec.new<Row>()
+ while i<input.len() {
+    assert input[i]==48
+    let length=input[i+1].to_u64()
+    i+=2
+    if length>=128 {length=length%128+128*input[i].to_u64();i+=1}
+    let nt=uint(input,i,2)
+    let topic=std.text.from_utf8_slice(input[i+2..i+2+nt]) ?? ""
+    assert !topic.is_empty()
+    let body=Vec.new<u8>()
+    for j in i+2+nt..i+length {body.push(input[j])}
+    rows.push(Row{at:0,kind:RX,topic,body})
+    i+=length
+ }
+ rows
+}
+fn timed(label:str,stage:str,round:u64,start:u64,bytes:u64,n:u64) needs {Mac,std.sys.Stdio} {
+ let elapsed=Mac.now(6)-start
+ std.sys.Stdio.eprintln("$label,$round,$stage,$elapsed,$bytes,$n")
+}
+fn drain(b:[u8]) needs {Mac} {
+ let i=0u64
+ while i<b.len() {
+    let n=Mac.write(1,b[i..b.len()])
+    assert n>0
+    i+=n.to_u64()
+ }
+}
+pub fn main() fails {std.sys.IoError} {
+ provide {Mac,std.sys.Host} {
+    let a=std.os.args()
+    let label=a[0].clone()
+    let rows=loadRows(std.sys.Fs.read(".lab/limit/hsl.raw")?)
+    assert rows.len()==77428
+    let b=std.bytes.Bytes.with_capacity(131072)
+    let refBytes=std.sys.Fs.read(".lab/limit/hsl-standard.json")?
+    let ends=Vec.new<u64>()
+    let at=0u64
+    for i in 0..rows.len() {
+        jsonPacket(mut b,rows[i])
+        if b.len()>=65536 || i+1==rows.len() {
+            let end=at+b.len()
+            assert b.view_of()==refBytes[at..end]
+            at=end
+            ends.push(at)
+            b.clear()
+        }
+    }
+    assert at==refBytes.len()
+    for round in 0..=3u64 {
+        for j in 0..3u64 {
+            let stage=(j+round)%3
+            let n=0u64
+            let sample=0u64
+            let start=Mac.now(6)
+            if stage==0 {
+                for i in 0..rows.len() {
+                    jsonPacket(mut b,rows[i])
+                    if b.len()>=65536 || i+1==rows.len() {
+                        n+=b.len()
+                        sample+=b.byte(b.len()/2).to_u64()
+                        b.clear()
+                    }
+                }
+                timed(label,"encode",round,start,n,sample)
+                assert n==at && sample>0
+            } else if stage==1 {
+                for i in 0..rows.len() {
+                    octets(mut b,rows[i].body)
+                    if b.len()>=65536 || i+1==rows.len() {
+                        n+=b.len()
+                        sample+=b.byte(b.len()/2).to_u64()
+                        b.clear()
+                    }
+                }
+                timed(label,"array",round,start,n,sample)
+                assert sample>0
+            } else {
+                for end in ends {drain(refBytes[n..end]);n=end}
+                timed(label,"write",round,start,n,ends.len())
+                assert n==at
+            }
+        }
+    }
+ }
+}

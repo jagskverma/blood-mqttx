@@ -1,0 +1,44 @@
+--- src/commands.rs
++++ src/commands.rs
+@@ -486,6 +486,9 @@
+ }
+ 
+ pub async fn subscribe(mut c: SubCmd) -> i32 {
++    // Diagnostic only. Flush the final partial block for this finite fixture.
++    let mut left: usize = std::env::var("LIMIT_BATCH").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
++    let mut block = Vec::with_capacity(65536);
+     let conn = match resolve(&mut c.common, c.client_id.clone()) {
+         Ok(v) => v,
+         Err(e) => return exit_err(&e),
+@@ -632,7 +635,20 @@
+                 drop(el);
+                 client.disconnect().await;
+                 return exit_err(&format!("Cannot append to {}: {e}", path.display()));
++            }
++        }
++        if left > 0 {
++            assert!(clean);
++            left -= 1;
++            block.extend_from_slice(packet::clean(&message, conn.v5, decoded.as_deref()).as_bytes());
++            block.push(10);
++            if block.len() >= 65536 || left == 0 {
++                let mut out = io::stdout().lock();
++                out.write_all(&block).unwrap();
++                out.flush().unwrap();
++                block.clear();
+             }
++            continue;
+         }
+         if let Err(e) = print_message(&message, decoded.as_deref(), clean, c.verbose, conn.v5) {
+             // Release the SDK event handler if it is waiting on a full queue.
+--- src/main.rs
++++ src/main.rs
+@@ -17,7 +17,7 @@
+     // Respect explicit Tokio tuning, including a one-worker pool.
+     let local = std::env::var_os("TOKIO_WORKER_THREADS").is_none()
+         && matches!(&cmd, Cmd::Bench(BenchCmd::Pub(c)) if bench::use_current_thread(c));
+-    let mut builder = if local {
++    let mut builder = if local || std::env::var_os("LIMIT_LOCAL").is_some() {
+         Builder::new_current_thread()
+     } else {
+         Builder::new_multi_thread()

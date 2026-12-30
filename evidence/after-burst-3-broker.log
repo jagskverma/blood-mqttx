@@ -1,0 +1,14 @@
+1798572988: mosquitto version 2.0.22 starting
+1798572988: Config loaded from /workspace/mqttx/.lab/after-burst-3/burst.conf.
+1798572988: Opening ipv4 listen socket on port 28873.
+1798572988: mosquitto version 2.0.22 running
+1798572988: New connection from 127.0.0.1:56466 on port 28873.
+1798572988: New client connected from 127.0.0.1:56466 as witness (p2, c1, k60).
+1798572988: New connection from 127.0.0.1:56467 on port 28873.
+1798572988: New client connected from 127.0.0.1:56467 as desk (p2, c1, k60).
+1798572989: New connection from 127.0.0.1:56468 on port 28873.
+1798572989: New client connected from 127.0.0.1:56468 as source (p2, c1, k60).
+1798572993: Client source disconnected.
+1798572993: Client witness disconnected.
+1798572997: Client desk closed its connection.
+1798572997: mosquitto version 2.0.22 terminating

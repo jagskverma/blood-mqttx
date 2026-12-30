@@ -1,0 +1,57 @@
+ 0:16  up 8 days,  7:19, 1 user, load averages: 4.90 7.13 7.89
+warm-x 1000 145 true Topic: plant/blueQoS: 0
+
+P0-1000
+warm-x 10000 768 true Topic: plant/blueQoS: 0
+
+P0-10000
+warm-s 1000 140 true       0     plant/blue                     P0-1000
+warm-s 10000 806 true      0     plant/blue                     P0-10000
+trial match-1-x
+match-1-x 1000 155 true Topic: plant/blueQoS: 0
+
+P0-1000
+match-1-x 10000 763 true Topic: plant/blueQoS: 0
+
+P0-10000
+trial match-1-s
+match-1-s 1000 105 true       0     plant/blue                     P0-1000
+match-1-s 10000 805 true      0     plant/blue                     P0-10000
+trial match-2-s
+match-2-s 1000 106 true       0     plant/blue                     P0-1000
+match-2-s 10000 806 true      0     plant/blue                     P0-10000
+trial match-2-x
+match-2-x 1000 155 true Topic: plant/blueQoS: 0
+
+P0-1000
+match-2-x 10000 818 true Topic: plant/blueQoS: 0
+
+P0-10000
+trial match-3-x
+match-3-x 1000 158 true Topic: plant/blueQoS: 0
+
+P0-1000
+match-3-x 10000 813 true Topic: plant/blueQoS: 0
+
+P0-10000
+trial match-3-s
+match-3-s 1000 139 true       0     plant/blue                     P0-1000
+match-3-s 10000 806 true      0     plant/blue                     P0-10000
+trial scale-1-x
+scale-1-x 1000 148 true Topic: plant/blueQoS: 0
+
+P0-1000
+scale-1-x 10000 762 true Topic: plant/blueQoS: 0
+
+P0-10000
+scale-1-x 100000 8014 true Topic: plant/blueQoS: 0
+
+P0-100000
+scale-1-x 1000000 75015 true Topic: plant/blueQoS: 0
+
+P0-1000000
+trial scale-1-s
+scale-1-s 1000 139 true       0     plant/blue                     P0-1000
+scale-1-s 10000 785 true      0     plant/blue                     P0-10000
+scale-1-s 100000 7556 true     0     plant/blue                     P0-100000
+scale-1-s 1000000 75056 true    0     plant/blue                     P0-1000000

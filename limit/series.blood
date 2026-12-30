@@ -1,0 +1,53 @@
+namespace sweep
+// k = executable or controlled build. A group is rotated as units. Reversal
+// changes which member runs next to the broker and avoids fixed position.
+struct Case {key:str,path:str,source:str="tiny",k:str="blood",repeat:u64=1}
+fn run(label:str,i:u64,v:Case) needs {std.sys.Process,std.sys.Stdio} fails {std.sys.IoError,std.sys.Nonzero} {
+ let name="$label-$i-${v.key}"
+ std.sys.Stdio.eprintln("launch $name")
+ let c=std.sys.argv_command(["node","limit/run.mjs",name,v.path.clone(),v.source.clone(),v.k.clone(),"${v.repeat}"])
+ c.stdout=.Inherit
+ c.stderr=.Inherit
+ let _=std.sys.Process.run(c)?
+}
+pub fn main() fails {std.sys.IoError,std.sys.Nonzero} {
+ provide { std.sys.Host } {
+    let args=std.os.args()
+    let label=args[0].clone()
+    for ch in label.chars() {assert ch>=97 && ch<=122}
+    let cases:Vec<Case> = [
+      Case{key:"generator",path:"drainorig",k:"drain"},
+      Case{key:"raw",path:"drain",k:"drain"},
+      Case{key:"originalw",path:"origw"},
+      Case{key:"original",path:"orig"},
+      Case{key:"prebuiltw",path:"mosqw"},
+      Case{key:"prebuilt",path:"mosq"},
+      Case{key:"json",path:"direct"},
+      Case{key:"trace",path:"direct",k:"trace"},
+      Case{key:"long",path:"direct",repeat:5},
+      Case{key:"rust",path:"direct",k:"rust"},
+      Case{key:"rebuilt",path:"direct",k:"rebuilt"},
+      Case{key:"batch",path:"direct",k:"batch"},
+      Case{key:"local",path:"direct",k:"local"},
+      Case{key:"both",path:"direct",k:"both"},
+      Case{key:"single",path:"direct",k:"single"},
+      Case{key:"tramnode",path:"mosq",source:"hsl",k:"stable"},
+      Case{key:"tramrust",path:"mosq",source:"hsl",k:"rust"},
+      Case{key:"tramblood",path:"mosq",source:"hsl"},
+      Case{key:"tramtrace",path:"mosq",source:"hsl",k:"trace"},
+      Case{key:"tramdirect",path:"direct",source:"hsl"},
+      Case{key:"tramtape",path:"direct",source:"hsl",k:"trace"},
+      Case{key:"trambatch",path:"mosq",source:"hsl",k:"batch"}
+    ]
+    for k in ["blood","rust","stable","rebuilt","batch","local","both","single","trace"] {
+        run(label,0,Case{key:k.clone(),path:"direct",source:"warm",k:k.clone()})?
+    }
+    for i in 1..=3u64 {
+        for j in 0..cases.len() {
+            let idx=if i==1 {j} else if i==2 {cases.len()-1-j} else {(j*7+4)%cases.len()}
+            run(label,i,cases[idx])?
+        }
+    }
+    run(label,4,Case{key:"native",path:"mosqw",source:"timed",k:"all"})?
+ }
+}

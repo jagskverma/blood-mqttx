@@ -1,0 +1,65 @@
+// Benchmark entry only. Publisher uses a fixed loopback socket and a separate
+// packet generator so the workbench decoder cannot define the ground truth.
+namespace generator
+fn txall(fd:i32,bytes:[u8]) needs { sounding.Mac } {
+ let i=0u64
+ while i<bytes.len() {
+    let n=sounding.Mac.write(fd,bytes[i..bytes.len()])
+    assert n>0
+    i+=n.to_u64()
+ }
+}
+fn socketFor(clientId:str,port:str) -> i32 needs { sounding.Mac } fails { mqtt.Error } {
+ let fd=sounding.Mac.socket(2,1,0)
+ assert fd>=0 && sounding.Mac.connect(fd,sounding.address(sounding.Profile{port:port.clone()}),16)==0
+ txall(fd,mqtt.encode(.Connect(mqtt.Connect{client_id:clientId.clone()}))?)
+ let reply=Vec.filled<u8>(4,0)
+ let n=0u64
+ while n<4 {
+    let x=sounding.Mac.read(fd,mut reply.items.slice_mut(n,4))
+    assert x>0
+    n+=x.to_u64()
+ }
+ assert reply[0]==32 && reply[3]==0
+ fd
+}
+fn packet(mut b:std.bytes.Bytes,i:u64) {
+ let id=if i%10000==9999 {i-1} else {i}
+ let topic=if i%10000==1 {"plant/state"} else if id%2==0 {"plant/blue"} else {"plant/gold"}
+ let body="P${id%2}-$id"
+ b.push_byte(if i%10000==1 {49} else {48})
+ b.push_byte((2+topic.len()+body.len()).to_u8())
+ b.push_u16_be(topic.len().to_u16())
+ b.push_str(topic)
+ b.push_str(body)
+}
+pub fn main() fails { mqtt.Error } {
+ provide { sounding.Mac,std.sys.Host } {
+    let start=std.num.parse_u64(std.sys.Env.var("FIRST") ?? "1") ?? 1
+    let end=std.num.parse_u64(std.sys.Env.var("LAST") ?? "1000") ?? 1000
+    let rate=std.num.parse_u64(std.sys.Env.var("RATE") ?? "10000") ?? 10000
+    let fd=socketFor(if start==0 {"desk"} else {"source"},if std.sys.Env.var("CHECK_ONLY") is .Some("1") {"28874"} else {"28873"})?
+    let b=std.bytes.Bytes.with_capacity(32768)
+    let t0=sounding.Mac.now(6)
+    if start>0 {
+        for i in start..=end {
+            packet(mut b,i)
+            if i%100==0 || i==end {
+                txall(fd,b)
+                b.clear()
+                if i%1000==0 || i==end {
+                    let us=sounding.Mac.now(0)/1000
+                    std.sys.Stdio.eprintln("SENT $i ${us/1000} $us")
+                }
+                if rate>0 {
+                    let due=t0+(i-start+1)*1000000000/rate
+                    let now=sounding.Mac.now(6)
+                    if due>now { let _=sounding.Mac.sleep(((due-now)/1000).to_u32()) }
+                }
+            }
+        }
+    }
+    txall(fd,[224u8,0u8])
+    let _=sounding.Mac.close(fd)
+ }
+}

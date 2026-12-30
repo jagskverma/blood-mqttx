@@ -1,0 +1,49 @@
+verified sub-warm-stable 10000
+verified sub-warm-rust 10000
+verified sub-warm-blood 10000
+broker sessions=1 routed=10000 restored=0 retained=0 cursor=10001
+verified sub-warm-trace 10000
+broker sessions=1 routed=10000 restored=0 retained=0 cursor=10001
+verified sub-warm-window 10000
+verified sub-quiet-1-stable 32
+verified sub-quiet-1-rust 32
+verified sub-quiet-1-blood 32
+broker sessions=1 routed=32 restored=0 retained=0 cursor=33
+verified sub-quiet-1-window 32
+broker sessions=1 routed=32 restored=0 retained=0 cursor=33
+verified sub-quiet-1-trace 32
+verified sub-quiet-2-rust 32
+verified sub-quiet-2-blood 32
+verified sub-quiet-2-stable 32
+broker sessions=1 routed=32 restored=0 retained=0 cursor=33
+verified sub-quiet-2-trace 32
+broker sessions=1 routed=32 restored=0 retained=0 cursor=33
+verified sub-quiet-2-window 32
+verified sub-quiet-3-blood 32
+verified sub-quiet-3-stable 32
+verified sub-quiet-3-rust 32
+broker sessions=1 routed=32 restored=0 retained=0 cursor=33
+verified sub-quiet-3-window 32
+broker sessions=1 routed=32 restored=0 retained=0 cursor=33
+verified sub-quiet-3-trace 32
+verified sub-burst-1-stable 1000000
+verified sub-burst-1-rust 1000000
+verified sub-burst-1-blood 1000000
+broker sessions=1 routed=1000000 restored=0 retained=0 cursor=1000001
+verified sub-burst-1-window 1000000
+broker sessions=1 routed=1000000 restored=0 retained=0 cursor=1000001
+verified sub-burst-1-trace 1000000
+verified sub-burst-2-rust 1000000
+verified sub-burst-2-blood 1000000
+verified sub-burst-2-stable 1000000
+broker sessions=1 routed=1000000 restored=0 retained=0 cursor=1000001
+verified sub-burst-2-trace 1000000
+broker sessions=1 routed=1000000 restored=0 retained=0 cursor=1000001
+verified sub-burst-2-window 1000000
+verified sub-burst-3-blood 1000000
+verified sub-burst-3-stable 1000000
+verified sub-burst-3-rust 1000000
+broker sessions=1 routed=1000000 restored=0 retained=0 cursor=1000001
+verified sub-burst-3-window 1000000
+broker sessions=1 routed=1000000 restored=0 retained=0 cursor=1000001
+verified sub-burst-3-trace 1000000

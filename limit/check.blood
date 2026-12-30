@@ -1,0 +1,38 @@
+// A second decoder, independent of the workbench file reader and MQTT client.
+// Compare every recorded payload and topic to its input frame in file order.
+namespace compare
+fn uint(b:[u8],i:u64,n:u64) -> u64 {
+ let x=0u64
+ for j in i..i+n {x=x*256+b[j].to_u64()}
+ x
+}
+pub fn main() fails {std.sys.IoError} {
+ provide {std.sys.Host} {
+    let args=std.os.args()
+    let wire=std.sys.Fs.read(args[0])?
+    let trace=std.sys.Fs.read(args[1])?
+    assert uint(trace,0,4)==42 && trace[16]==1
+    let file=42u64
+    let pos=0u64
+    let count=0u64
+    let last=0u64
+    while pos<wire.len() {
+        assert wire[pos]==48
+        let width=wire[pos+1].to_u64()
+        pos+=2
+        if width>=128 {width=width%128+128*wire[pos].to_u64();pos+=1}
+        let size=uint(trace,file,4)
+        let t=uint(trace,file+4,8)
+        assert t>=last && size==width+18
+        last=t
+        assert uint(trace,file+12,2)==uint(wire,pos,2)
+        assert trace[file+16]==3 && trace[file+17]==0 && trace[file+18]==0 && trace[file+19]==83
+        assert trace[file+20..file+size]==wire[pos+2..pos+width]
+        pos+=width
+        file+=size
+        count+=1
+    }
+    assert pos==wire.len() && file==trace.len() && count==(std.num.parse_u64(args[2]) ?? 0)
+    std.sys.Stdio.eprintln("verified $count records")
+ }
+}

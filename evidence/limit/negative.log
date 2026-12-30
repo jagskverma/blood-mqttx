@@ -1,0 +1,5 @@
+blood trap: assertion_failed in sounding_sub:compare.main at app/check.blood:30
+backtrace:
+  #0 0x10455931c
+  #1 main (0x10456cb2c)
+  #2 0x195688d78

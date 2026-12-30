@@ -1,0 +1,46 @@
+======================================================================
+Sounding [76577]: 64-bit    Footprint: 30 MB (16384 bytes per page)
+======================================================================
+
+  Dirty      Clean  Reclaimable    Regions    Category
+    ---        ---          ---        ---    ---
+  15 MB        0 B          0 B         13    Malloc Small
+6672 KB        0 B        11 MB         97    CoreAnimation
+1842 KB        0 B          0 B        995    __DATA_DIRTY
+1517 KB        0 B          0 B       1010    __DATA
+1296 KB        0 B          0 B         29    Untagged
+1024 KB        0 B          0 B         12    Malloc Metadata
+ 657 KB        0 B          0 B          1    page table
+ 624 KB        0 B          0 B          5    CoreUI Image Data
+ 557 KB        0 B          0 B        530    __AUTH
+ 352 KB        0 B          0 B          1    Dispatch Continuations
+ 320 KB        0 B          0 B          1    Malloc Tiny
+ 256 KB        0 B        32 KB         14    Stack
+ 176 KB        0 B          0 B       2697    unused dyld shared cache area
+ 128 KB        0 B          0 B          1    Accelerate Framework
+ 112 KB        0 B          0 B          4    __TPRO_CONST
+  64 KB        0 B          0 B          2    IOAccelerator
+  48 KB        0 B          0 B          3    IOKit
+  36 KB        0 B          0 B          1    __OBJC_RW
+  32 KB        0 B          0 B          1    Activity Tracing
+  32 KB        0 B          0 B          2    CoreGraphics
+  16 KB        0 B          0 B          1    Deferred Reclaim
+  16 KB        0 B          0 B          1    OS Alloc Once
+  16 KB        0 B          0 B          1    IOAccelerator (graphics)
+  16 KB        0 B          0 B          1    Foundation
+  16 KB        0 B          0 B          1    ColorSync
+    0 B      13 MB          0 B         33    mapped file
+    0 B     384 KB          0 B       1142    __TEXT
+    0 B      32 KB          0 B          3    __LINKEDIT
+    0 B      16 KB          0 B       1055    __DATA_CONST
+    0 B        0 B          0 B          1    __OBJC_RO
+    0 B        0 B          0 B          1    __FONT_DATA
+    0 B        0 B          0 B          1    __CTF
+    0 B        0 B          0 B       1049    __AUTH_CONST
+    ---        ---          ---        ---    ---
+  30 MB      13 MB        11 MB       8711    TOTAL
+
+Auxiliary data:
+    phys_footprint: 30 MB
+    phys_footprint_peak: 50 MB
+

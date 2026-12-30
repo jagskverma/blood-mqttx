@@ -1,0 +1,30 @@
+--- headless/sub.blood
++++ headless/sub.blood
+@@ -1,6 +1,7 @@
+ namespace sounding
+ // Each decimal octet uses a newline, eight spaces, 1–3 digits and a
+ // separator. Fill the indentation once. Trim the last comma and spare tail.
++const PAIRS:str="00010203040506070809101112131415161718192021222324252627282930313233343536373839404142434445464748495051525354555657585960616263646566676869707172737475767778798081828384858687888990919293949596979899"
+ fn octets(mut b:std.bytes.Bytes,body:[u8]) {
+  if body.len()==0 {return}
+  let at=b.len()
+@@ -10,10 +11,15 @@
+     at+=9
+     let x=byte.to_u64()
+     if x>=100 { b.set(at,(48+x/100).to_u8()); at+=1 }
+-    if x>=10 { b.set(at,(48+x/10%10).to_u8()); at+=1 }
+-    b.set(at,(48+x%10).to_u8())
+-    b.set(at+1,44)
+-    at+=2
++    if x>=10 {
++        b.copy_from_str(at,PAIRS,2*(x%100),2)
++        at+=2
++    } else {
++        b.set(at,(48+x).to_u8())
++        at+=1
++    }
++    b.set(at,44)
++    at+=1
+  }
+  b.truncate(at-1)
+ }

@@ -1,0 +1,58 @@
+[
+  {
+    "id": "hold-0-warmblood",
+    "n": 10000,
+    "hashes": {
+      "blood": "afeb17b07452b5fe5a222a03d9d73d1191931698133a01872f69d53cea0a176d"
+    }
+  },
+  {
+    "id": "hold-0-warmold",
+    "n": 10000,
+    "hashes": {
+      "old": "afeb17b07452b5fe5a222a03d9d73d1191931698133a01872f69d53cea0a176d"
+    }
+  },
+  {
+    "id": "hold-1-extendedblood",
+    "n": 25000000,
+    "hashes": {
+      "blood": "035443697271b4ca5c666b56b028ac1bbcad27637f5fab1a8ed8b75043abfc9f"
+    }
+  },
+  {
+    "id": "hold-1-extendedold",
+    "n": 25000000,
+    "hashes": {
+      "old": "035443697271b4ca5c666b56b028ac1bbcad27637f5fab1a8ed8b75043abfc9f"
+    }
+  },
+  {
+    "id": "hold-2-extendedblood",
+    "n": 25000000,
+    "hashes": {
+      "blood": "035443697271b4ca5c666b56b028ac1bbcad27637f5fab1a8ed8b75043abfc9f"
+    }
+  },
+  {
+    "id": "hold-2-extendedold",
+    "n": 25000000,
+    "hashes": {
+      "old": "035443697271b4ca5c666b56b028ac1bbcad27637f5fab1a8ed8b75043abfc9f"
+    }
+  },
+  {
+    "id": "hold-3-extendedblood",
+    "n": 25000000,
+    "hashes": {
+      "blood": "035443697271b4ca5c666b56b028ac1bbcad27637f5fab1a8ed8b75043abfc9f"
+    }
+  },
+  {
+    "id": "hold-3-extendedold",
+    "n": 25000000,
+    "hashes": {
+      "old": "035443697271b4ca5c666b56b028ac1bbcad27637f5fab1a8ed8b75043abfc9f"
+    }
+  }
+]

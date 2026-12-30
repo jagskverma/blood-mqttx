@@ -1,0 +1,1 @@
+{"id":"p5","route":"drain","source":"tiny","kind":"drain","rep":1,"total":1000000,"load":[2.1552734375,3.6591796875,4.32958984375],"ok":true,"events":[],"clients":[],"listening":true,"ready":true,"begin":1798575348506017,"sent":1798575348511696,"drain":1798575348511843,"complete":5826,"loadEnd":[2.1552734375,3.6591796875,4.32958984375]}

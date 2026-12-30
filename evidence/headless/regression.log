@@ -1,0 +1,6 @@
+query-v2 test scope=workspace
+mqtt.tests.any bytes the decoder accepts re-encode to exactly the same bytes (depth 0, Direct) vm
+  pass cases=8
+mqtt.tests.whatever a broker sends, the client never traps and only sends valid packets (depth 0, Direct) vm
+  pass cases=8
+ok listed=0 picked=31 executed=31 passed=31 failed=0 skipped=0 refused=0

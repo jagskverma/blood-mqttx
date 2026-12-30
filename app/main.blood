@@ -1,0 +1,312 @@
+namespace sounding
+struct View {
+ query:str="", limit:u64=0, tail:bool=true, indices:Vec<u64> = [], changed:bool=true, scan:u64=0, seen:u64=0, drawn:str="", progress:str="", transport:str="", pending:Vec<u64> = [], resume:u64=0, floor:u64=0
+}
+fn pad(s:str,n:u64) -> str {
+ let out=s[0..s.floor_char_boundary(std.num.min(s.len(),n))].clone()
+ while out.len()<n { out.push(" ") }
+ out
+}
+fn payload(r:Row) -> str {
+ if (try std.text.from_utf8_slice(r.body)) is .Ok(s) { return s.replace("\n"," ").replace("\r"," ") }
+ let hex="0123456789abcdef"
+ let s="0x"
+ for b in r.body {
+    let x=b.to_u64()/16
+    let y=b.to_u64()%16
+    s.push(hex[x..x+1])
+    s.push(hex[y..y+1])
+ }
+ s
+}
+fn line(r:Row) -> str {
+ let kind=if r.kind==UP {"OPEN"} else if r.kind==DOWN {"CLOSE"} else if r.kind==TX {"SEND"} else {"IN"}
+ let q=if r.kind<RX {""} else {"${r.qos}${if r.retain {"R"} else {" "}}${if r.dup {"D"} else {" "}}"}
+ "${pad("${r.at}",12)} ${pad(kind,7)} ${pad(q,5)} ${pad(r.topic,30)} ${pad(payload(r),44)}"
+}
+fn inspect(u:UI,r:Row) needs { Mac } {
+ put(u.detail,"+${r.at} ms  ·  ${r.topic}  ·  ID ${r.id}  ·  QoS ${r.qos}  ·  retain ${r.retain}  ·  DUP ${r.dup}  ·  ${r.body.len()} B  /  ${payload(r)}")
+}
+fn refresh(u:UI,mut v:View,mut t:Tape) needs { Mac } {
+ let query=read(u.query)
+ if query!=v.query { v.query=query; v.changed=true; v.tail=true }
+ if v.tail { v.limit=t.count }
+ // Continue a sparse search across frames, even if the tail keeps moving.
+ if v.changed || v.limit<v.seen || !v.tail && v.limit!=v.seen {
+    v.indices.clear()
+    v.pending.clear()
+    v.floor=0
+    v.scan=v.limit
+    v.seen=v.limit
+ } else if v.seen<v.limit && v.floor==0 {
+    v.resume=v.scan
+    v.pending=std.mem.replace(mut v.indices,Vec.new<u64>())
+    v.floor=v.seen
+    v.scan=v.limit
+    v.seen=v.limit
+ } else if v.scan==0 || v.indices.len()==12 { return }
+ v.changed=false
+ let until=ms()+7
+ while v.scan>v.floor && v.indices.len()<12 {
+    v.scan-=1
+    if v.query.is_empty() { v.indices.push(v.scan); continue }
+    let .Some(r)=fetch(mut t,v.scan) else { break }
+    if r.topic.contains(v.query) || payload(r).contains(v.query) {
+        v.indices.push(v.scan)
+    }
+    if ms()>=until { break }
+ }
+ if v.floor!=0 && (v.scan==v.floor || v.indices.len()==12) {
+    for index in v.pending { if v.indices.len()<12 { v.indices.push(index) } }
+    v.scan=v.resume
+    v.floor=0
+    v.pending.clear()
+    while v.scan>0 && v.indices.len()<12 && ms()<until {
+        v.scan-=1
+        let .Some(r)=fetch(mut t,v.scan) else { break }
+        if v.query.is_empty() || r.topic.contains(v.query) || payload(r).contains(v.query) { v.indices.push(v.scan) }
+    }
+ }
+ for i in 0..12u64 {
+    let o=u.rows[11-i]
+    if i<v.indices.len() {
+        if fetch(mut t,v.indices[i]) is .Some(r) { title(o,line(r)) }
+    } else { title(o,"") }
+ }
+}
+fn loadProfile(u:UI,p:Profile) needs { Mac } {
+ put(u.name,p.name)
+ put(u.host,p.host)
+ put(u.port,p.port)
+ put(u.client,p.client)
+ title(u.retry,if p.retry {"Retry on"} else {"Retry off"})
+ title(u.qos,"QoS ${p.level}")
+ put(u.filter,p.subs.get_cloned(0) ?? "")
+}
+fn edited(u:UI,p:Profile) -> Profile needs { Mac } {
+ Profile{name:read(u.name).trim(),host:read(u.host).trim(),port:read(u.port).trim(),client:read(u.client).trim(),subs:p.subs.clone(),level:p.level,retry:p.retry}
+}
+fn persist(path:str,mut profiles:Vec<Profile>,p:Profile) needs { std.sys.Fs } fails { std.sys.IoError } {
+ let found=false
+ for item in mut profiles { if item.name==p.name { item=p.clone(); found=true } }
+ if !found { profiles.push(p.clone()) }
+ std.sys.write_text(path,std.json.encode(profiles))?
+}
+fn disconnect(mut l:Live,mut t:Tape) needs { Mac } {
+ l.wanted=false
+ if l.online {
+    let _=try l.wire.disconnect(ms())
+    let _=sendPending(mut l)
+ }
+ dropLink(mut l,mut t,"Disconnected")
+}
+fn controls(u:UI,mut l:Live,mut t:Tape,mut v:View,mut d:Deck,mut retain:bool) needs { Mac } fails { mqtt.Error } {
+ if hit(u.retry) { l.p.retry=!l.p.retry; title(u.retry,if l.p.retry {"Retry on"} else {"Retry off"}) }
+ if hit(u.qos) { l.p.level=(l.p.level+1)%3; title(u.qos,"QoS ${l.p.level}") }
+ if hit(u.retain) { retain=!retain; title(u.retain,if retain {"Retain on"} else {"Retain off"}) }
+ if hit(u.connect) {
+    if l.wanted { disconnect(mut l,mut t) }
+    else {
+        let p=edited(u,l.p)
+        if !valid(p) { l.status="Check profile, IPv4, port and ID"; return }
+        l.p=p
+        d.running=false
+        l.due=0
+        l.wanted=true
+        v.tail=true
+    }
+ }
+ let add=hit(u.add)
+ if add || hit(u.remove) {
+    let s=read(u.filter)
+    mqtt.check_filter(s)?
+    if l.online { watch(mut l,s,add)? }
+    if add {
+        if !l.p.subs.contains(s) { l.p.subs.push(s.clone()) }
+    } else {
+        for i in 0..l.p.subs.len() {
+            if l.p.subs[i]==s { let _=l.p.subs.swap_remove(i) ?? ""; break }
+        }
+    }
+    l.status="Subscription list updated"
+ }
+ if hit(u.send) {
+    if !l.online { l.status="Connect first" }
+    else { let q=l.p.level; publish(mut l,mut t,read(u.topic),read(u.body),q,retain)? }
+ }
+ if hit(u.older) {
+    v.tail=false
+    if !v.indices.is_empty() && v.indices[v.indices.len()-1]>0 { v.limit=v.indices[v.indices.len()-1] }
+ }
+ if hit(u.newer) { v.limit=std.num.min(v.limit+12,t.count); v.tail=v.limit==t.count }
+ if hit(u.tail) { v.tail=true }
+ for i in 0..12u64 {
+    if hit(u.rows[11-i]) && i<v.indices.len() {
+        if fetch(mut t,v.indices[i]) is .Some(r) { inspect(u,r) }
+    }
+ }
+ if hit(u.speed) { d.speed=if d.speed==1 {4} else if d.speed==4 {32} else if d.speed==32 {1000} else {1}; title(u.speed,"${d.speed}×") }
+ let step=hit(u.step)
+ let reset=hit(u.rewind)
+ let play=hit(u.play)
+ if step || reset || play {
+    if l.wanted { l.status="Disconnect for private replay"; return }
+    if reset || d.cursor==0 {
+        let filter=read(u.scope)
+        mqtt.check_filter(filter)?
+        d=Deck{speed:d.speed,filter}
+    }
+    if step { d.running=false; advance(mut d,mut t,true,0) }
+    if play { d.running=!d.running }
+    v.tail=false
+    v.limit=d.cursor
+    if d.cursor>0 { if fetch(mut t,d.cursor-1) is .Some(r) { inspect(u,r) } }
+ }
+}
+fn redraw(u:UI,l:Live,mut t:Tape,d:Deck,mut v:View) needs { Mac } {
+ // Live traffic changes only the counter and timeline. Do not invalidate
+ // the connection controls and replay surface on every packet batch.
+ let state="${l.wanted}|${l.online}|${l.status}|${std.text.join(l.p.subs,"\n")}"
+ if v.transport!=state {
+    v.transport=state
+    title(u.connect,if l.wanted {"Disconnect"} else {"Connect"})
+    put(u.status,l.status)
+    put(u.link,if l.online {"●   CONNECTED"} else if l.wanted {"◌   CONNECTING"} else {"○   OFFLINE"})
+    put(u.subs,std.text.join(l.p.subs,"   ·   "))
+ }
+ let stats="${l.count}|${t.size}|${t.full}|${t.skipped}"
+ if v.drawn!=stats {
+    v.drawn=stats
+    let space=if t.full {"STOPPED · ${t.skipped} missed"} else {"${t.size/1024} KiB / 128 MiB"}
+    put(u.count,"${l.count} received      /      ${t.count} events      /      $space")
+ }
+ let clock="${d.now}|${d.cursor}|${d.running}|${if d.cursor==0 {0u64} else {t.count}}"
+ if v.progress!=clock {
+    v.progress=clock
+    title(u.play,if d.running {"Pause"} else {"Play"})
+    let _=Mac.real(u.bar,Mac.sel(c"setDoubleValue:"),100.0*d.cursor.to_f64()/std.num.max(1u64,t.count).to_f64())
+    put(u.info,"+${d.now} ms    /    ${d.cursor} events    /    ${d.sessions} sessions    /    ${d.delivered} routed    /    ${d.duplicates} DUP    /    ${d.retained.len()} retained    /    ${d.redelivered} restored")
+    if d.delivered>0 {
+       let msg=d.inbox[(d.delivered-1)%40]
+       if fetch(mut t,msg.source) is .Some(r) {
+           let mode=if msg.restored {"RESTORED"} else {"ROUTED"}
+           put(u.output,"$mode  +${msg.at} ms  ·  ${r.topic}  ·  ${pad(payload(r),70)}")
+       }
+    } else { put(u.output,"Disconnect before replay. Reset starts a fresh broker with the selected topics.") }
+ }
+ refresh(u,mut v,mut t)
+ let _=ask(u.win,c"displayIfNeeded")
+}
+fn shouldPaint(now:u64,next:u64,last:u64,arrivals:u64) -> bool {
+ if now>=next { return true }
+ if arrivals==0 { return false }
+ let interval=if arrivals==1 {3u64} else {16u64}
+ now>=last+interval
+}
+pub fn main() fails { std.sys.IoError, mqtt.Error } {
+ provide { Mac, std.os.Libc, std.sys.Host } {
+    let dir=std.sys.Env.var("SOUNDING_HOME") ?? "${std.sys.Env.var("HOME") ?? "."}/Library/Application Support/Sounding"
+    std.sys.Fs.make_dir_all(dir)?
+    let path="$dir/profiles.json"
+    let profiles=std.json.decode<Vec<Profile>>(std.sys.Fs.read_text(path) ?? "[]") ?? []
+    if profiles.is_empty() || !valid(profiles[0]) { profiles=[Profile{}] }
+    let idx=0u64
+    let t=openTape("$dir/session.st")
+    let p=profiles[0].clone()
+    let w=client(Profile{})?
+    let l=Live{p,wire:w,buf:Vec.filled<u8>(16384,0),elapsed:t.end}
+    let diag=std.sys.Env.var("SOUNDING_TRACE").is_some()
+    let startupPool=ask(Mac.cls(c"NSAutoreleasePool"),c"new")
+    let u=window(diag)
+    loadProfile(u,l.p)
+    let _=ask(startupPool,c"drain")
+    let v=View{}
+    let d=Deck{}
+    let retain=false
+    let last=ms()
+    let tick=0u64
+    let lastPaint=0u64
+    let trial=std.sys.Env.var("SOUNDING_TRIAL") is .Some("loopback") && l.p.host=="127.0.0.1" && (l.p.port=="28873" || l.p.port=="28874") && l.p.client=="desk"
+    let query=""
+    let seen=0u64
+    let ready=false
+    let clearUntil=0u64
+    while ask(u.win,c"isVisible")!=0 {
+        let pool=ask(Mac.cls(c"NSAutoreleasePool"),c"new")
+        events(u)
+        let before=l.count
+        let busy=match try pump(mut l,mut t) {
+            .Ok(x)=>x,
+            .Err(e)=>{ dropLink(mut l,mut t,e.detail); false }
+        }
+        let now=ms()
+        // Render single deliveries promptly. Batch larger reads on the
+        // frame clock to keep the socket draining under sustained load.
+        if shouldPaint(now,tick,lastPaint,l.count-before) {
+            tick=now+16
+            if clearUntil>0 && now>=clearUntil { title(u.clear,"Clear trace…"); clearUntil=0 }
+            if hit(u.clear) {
+                if l.wanted || d.running || t.f==0 { l.status="Stop and close other sessions" }
+                else if clearUntil==0 { clearUntil=now+4000; title(u.clear,"Confirm erase") }
+                else {
+                    clearUntil=0
+                    title(u.clear,"Clear trace…")
+                    flush(mut t)
+                    if Mac.truncate(Mac.fileno(t.f),0)==0 {
+                        t=Tape{f:t.f,start:ms()}
+                        d=Deck{}
+                        v=View{}
+                        l.elapsed=0
+                        l.count=0
+                        l.status="Trace cleared"
+                        put(u.detail,"")
+                    } else { l.status="Could not clear trace" }
+                }
+            }
+            if hit(u.next) {
+                if l.wanted { l.status="Disconnect to switch profiles" }
+                else { idx=(idx+1)%profiles.len(); l.p=profiles[idx].clone(); loadProfile(u,l.p); l.status="Profile loaded" }
+            }
+            if hit(u.save) {
+                let p2=edited(u,l.p)
+                if valid(p2) { persist(path,mut profiles,p2)?; l.status="Saved ${p2.name}" }
+                else { l.status="Invalid profile" }
+            }
+            if (try controls(u,mut l,mut t,mut v,mut d,mut retain)) is .Err(e) { l.status=e.detail.clone() }
+            if d.running { advance(mut d,mut t,false,now-last); v.tail=false; v.limit=d.cursor }
+            last=now
+            let begin=if diag { Mac.now(0)/1000 } else {0u64}
+            flush(mut t)
+            if trial {
+                let input=std.sys.Fs.read_text("$dir/query") ?? ""
+                if query!=input { query=input; put(u.query,query); seen=0 }
+            }
+            if v.seen!=t.count { lastPaint=now }
+            redraw(u,l,mut t,d,mut v)
+            if trial && diag && (l.count!=seen || !ready) {
+                if l.count>0 && l.count<=256 { std.sys.Stdio.eprintln("LAT ${l.count} ${l.rxAt} ${l.decoded} $begin ${Mac.now(0)/1000}") }
+                if !ready || l.count<=2 || l.count%10000==0 { sampleMemory("rows-${l.count}") }
+            }
+            if trial {
+                if !ready { std.sys.Stdio.eprintln("READY"); ready=true; set(u.connect,c"performClick:",0) }
+                if l.count!=seen {
+                    seen=l.count
+                    std.sys.Stdio.eprintln("COUNT $seen ${textOf(ask(u.rows[11],c"title")).trim()}")
+                }
+            }
+        }
+        let _=ask(pool,c"drain")
+        if !busy {
+            if l.online && !l.wire.has_output() && l.sent==l.unsent.len() {
+                let poll=Poll{fd:l.fd,events:1,ready:0}
+                let _=Mac.poll(mut poll,1,4)
+            } else { let _=Mac.sleep(3000) }
+        }
+    }
+    disconnect(mut l,mut t)
+    if t.f!=0 { let _=Mac.shut(t.f) }
+ }
+}
+
+// The headless target supplies its own output sink for this same live pump.
+fn acceptRow(mut t:Tape,r:Row) needs { Mac } { record(mut t,r) }

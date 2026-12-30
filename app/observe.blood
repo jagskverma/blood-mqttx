@@ -1,0 +1,45 @@
+// External benchmark clock. Measure complete records in the file without
+// parsing a client's stdout or waiting for publisher teardown in Node.
+namespace observe
+fn endAt(n:u64,tape:bool) -> u64 {
+ // One extra topic character per state publish. Every decimal digit
+ // adds one payload byte and one 12-byte element to the JSON byte array.
+ let digits=0u64
+ let power=1u64
+ while power<=n {
+    digits+=n-power+1
+    power*=10
+ }
+ let states=(n+9999)/10000
+ if tape {return 42+33*n+digits+states}
+ 306*n+13*(digits-n)+2*states
+}
+pub fn main() {
+ provide { sounding.Mac,std.sys.Host } {
+    let args=std.os.args()
+    let n=std.num.parse_u64(args[1]) ?? 0
+    let step=if n<1000 {1u64} else {1000u64}
+    let tape=args[2]=="trace"
+    let f=sounding.Mac.file(sounding.zstr(args[0]),c"rb")
+    assert f!=0 && n>0 && n<=1000000 && n%step==0
+    std.sys.Stdio.eprintln("WATCH ${endAt(n,tape)}")
+    let id=step
+    while id<=n {
+        assert sounding.Mac.seek(f,0,2)==0
+        let end=sounding.Mac.tell(f)
+        assert end>=0
+        let now=sounding.Mac.now(0)/1000
+        while id<=n && end.to_u64()>=endAt(id,tape) {
+            std.sys.Stdio.eprintln("SEEN $id $now")
+            id+=step
+        }
+        if id<=n {let _=sounding.Mac.sleep(if step==1 {100u32} else {1000u32})}
+    }
+    let _=sounding.Mac.shut(f)
+ }
+}
+test "file marks match the independent packet and trace fixtures" {
+ assert endAt(3,false)==920 && endAt(1,true)==77
+ assert endAt(1000000,true)==38889038
+ assert endAt(1000000,false)==369555848
+}

@@ -1,0 +1,6 @@
+query-v2 test scope=workspace release=true
+mqtt.tests.any bytes the decoder accepts re-encode to exactly the same bytes (depth 0, Direct) unprepared
+mqtt.tests.whatever a broker sends, the client never traps and only sends valid packets (depth 0, Direct) unprepared
+refused mqtt.tests.any bytes the decoder accepts re-encode to exactly the same bytes: tape, search and trace require VM execution
+refused mqtt.tests.whatever a broker sends, the client never traps and only sends valid packets: tape, search and trace require VM execution
+listed=0 picked=27 executed=25 passed=25 failed=0 skipped=0 refused=2

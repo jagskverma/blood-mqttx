@@ -1,0 +1,28 @@
+native before-warm
+before-warm 10000 889 true      0     plant/blue                     P0-10000
+native after-warm
+after-warm 10000 891 true      0     plant/blue                     P0-10000
+native before-quiet-1
+before-quiet-1 10000 891 true      0     plant/blue                     P0-10000
+native after-quiet-1
+after-quiet-1 10000 894 true      0     plant/blue                     P0-10000
+native after-quiet-2
+after-quiet-2 10000 892 true      0     plant/blue                     P0-10000
+native before-quiet-2
+before-quiet-2 10000 894 true      0     plant/blue                     P0-10000
+native before-quiet-3
+before-quiet-3 10000 893 true      0     plant/blue                     P0-10000
+native after-quiet-3
+after-quiet-3 10000 887 true      0     plant/blue                     P0-10000
+native before-burst-1
+before-burst-1 1000000 3930 true    0     plant/blue                     P0-1000000
+native after-burst-1
+after-burst-1 1000000 3933 true    0     plant/blue                     P0-1000000
+native after-burst-2
+after-burst-2 1000000 3898 true    0     plant/blue                     P0-1000000
+native before-burst-2
+before-burst-2 1000000 3887 true    0     plant/blue                     P0-1000000
+native before-burst-3
+before-burst-3 1000000 3888 true    0     plant/blue                     P0-1000000
+native after-burst-3
+after-burst-3 1000000 3892 true    0     plant/blue                     P0-1000000

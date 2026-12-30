@@ -1,0 +1,20 @@
+patching file 'app/bench.blood'
+patching file 'app/live.blood'
+patching file 'app/main.blood'
+patching file 'app/paired.blood'
+patching file 'app/platform.blood'
+patching file 'app/pool.blood'
+patching file 'app/report.blood'
+patching file 'app/sample.blood'
+patching file 'app/stream.blood'
+patching file 'app/tape.blood'
+patching file 'app/tests.blood'
+patching file 'app/verify.blood'
+patching file 'app/window.blood'
+patching file 'vendor/client.blood'
+vendor/client.blood: OK
+vendor/codec.blood: OK
+vendor/error.blood: OK
+vendor/mqtt_tests.blood: OK
+vendor/package.blood: OK
+vendor/packet.blood: OK

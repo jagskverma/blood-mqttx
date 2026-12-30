@@ -1,0 +1,310 @@
+[
+  {
+    "id": "size-0-big",
+    "n": 10000,
+    "hashes": {
+      "big": "afeb17b07452b5fe5a222a03d9d73d1191931698133a01872f69d53cea0a176d"
+    }
+  },
+  {
+    "id": "size-0-blood",
+    "n": 10000,
+    "hashes": {
+      "blood": "afeb17b07452b5fe5a222a03d9d73d1191931698133a01872f69d53cea0a176d"
+    }
+  },
+  {
+    "id": "size-0-inlinemanual",
+    "n": 10000,
+    "hashes": {
+      "inlinemanual": "7eb04ea5c56b92024b73b633da0b90b5f8667af14964de2982251160a5c7dd9d"
+    }
+  },
+  {
+    "id": "size-0-inlineraw",
+    "n": 10000,
+    "hashes": {
+      "inlineraw": "795d585fffe90c9448ca1c6257f21b54e11ba9abc4cf31577b1fd3a086c78d1d"
+    }
+  },
+  {
+    "id": "size-0-old",
+    "n": 10000,
+    "hashes": {
+      "old": "afeb17b07452b5fe5a222a03d9d73d1191931698133a01872f69d53cea0a176d"
+    }
+  },
+  {
+    "id": "size-0-plain",
+    "n": 10000,
+    "hashes": {
+      "plain": "795d585fffe90c9448ca1c6257f21b54e11ba9abc4cf31577b1fd3a086c78d1d"
+    }
+  },
+  {
+    "id": "size-0-widemanual",
+    "n": 10000,
+    "hashes": {
+      "widemanual": "7eb04ea5c56b92024b73b633da0b90b5f8667af14964de2982251160a5c7dd9d"
+    }
+  },
+  {
+    "id": "size-0-wideraw",
+    "n": 10000,
+    "hashes": {
+      "wideraw": "795d585fffe90c9448ca1c6257f21b54e11ba9abc4cf31577b1fd3a086c78d1d"
+    }
+  },
+  {
+    "id": "size-1-blood",
+    "n": 1000000,
+    "hashes": {
+      "blood": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "size-1-inlinemanual",
+    "n": 1000000,
+    "hashes": {
+      "inlinemanual": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "size-1-inlineraw",
+    "n": 1000000,
+    "hashes": {
+      "inlineraw": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8"
+    }
+  },
+  {
+    "id": "size-1-old",
+    "n": 1000000,
+    "hashes": {
+      "old": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "size-1-plain",
+    "n": 1000000,
+    "hashes": {
+      "plain": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8"
+    }
+  },
+  {
+    "id": "size-1-trambig",
+    "n": 77428,
+    "hashes": {
+      "big": "9ed0da4ef8f42726034cb57d02ca53d953662a6c9c85deedc3ae0faf60f3a9d8"
+    }
+  },
+  {
+    "id": "size-1-tramblood",
+    "n": 77428,
+    "hashes": {
+      "blood": "9ed0da4ef8f42726034cb57d02ca53d953662a6c9c85deedc3ae0faf60f3a9d8"
+    }
+  },
+  {
+    "id": "size-1-traminlinemanual",
+    "n": 77428,
+    "hashes": {
+      "inlinemanual": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "size-1-tramold",
+    "n": 77428,
+    "hashes": {
+      "old": "9ed0da4ef8f42726034cb57d02ca53d953662a6c9c85deedc3ae0faf60f3a9d8"
+    }
+  },
+  {
+    "id": "size-1-tramwidemanual",
+    "n": 77428,
+    "hashes": {
+      "widemanual": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "size-1-widemanual",
+    "n": 1000000,
+    "hashes": {
+      "widemanual": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "size-1-wideraw",
+    "n": 1000000,
+    "hashes": {
+      "wideraw": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8"
+    }
+  },
+  {
+    "id": "size-2-blood",
+    "n": 1000000,
+    "hashes": {
+      "blood": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "size-2-inlinemanual",
+    "n": 1000000,
+    "hashes": {
+      "inlinemanual": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "size-2-inlineraw",
+    "n": 1000000,
+    "hashes": {
+      "inlineraw": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8"
+    }
+  },
+  {
+    "id": "size-2-old",
+    "n": 1000000,
+    "hashes": {
+      "old": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "size-2-plain",
+    "n": 1000000,
+    "hashes": {
+      "plain": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8"
+    }
+  },
+  {
+    "id": "size-2-trambig",
+    "n": 77428,
+    "hashes": {
+      "big": "9ed0da4ef8f42726034cb57d02ca53d953662a6c9c85deedc3ae0faf60f3a9d8"
+    }
+  },
+  {
+    "id": "size-2-tramblood",
+    "n": 77428,
+    "hashes": {
+      "blood": "9ed0da4ef8f42726034cb57d02ca53d953662a6c9c85deedc3ae0faf60f3a9d8"
+    }
+  },
+  {
+    "id": "size-2-traminlinemanual",
+    "n": 77428,
+    "hashes": {
+      "inlinemanual": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "size-2-tramold",
+    "n": 77428,
+    "hashes": {
+      "old": "9ed0da4ef8f42726034cb57d02ca53d953662a6c9c85deedc3ae0faf60f3a9d8"
+    }
+  },
+  {
+    "id": "size-2-tramwidemanual",
+    "n": 77428,
+    "hashes": {
+      "widemanual": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "size-2-widemanual",
+    "n": 1000000,
+    "hashes": {
+      "widemanual": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "size-2-wideraw",
+    "n": 1000000,
+    "hashes": {
+      "wideraw": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8"
+    }
+  },
+  {
+    "id": "size-3-blood",
+    "n": 1000000,
+    "hashes": {
+      "blood": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "size-3-inlinemanual",
+    "n": 1000000,
+    "hashes": {
+      "inlinemanual": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "size-3-inlineraw",
+    "n": 1000000,
+    "hashes": {
+      "inlineraw": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8"
+    }
+  },
+  {
+    "id": "size-3-old",
+    "n": 1000000,
+    "hashes": {
+      "old": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "size-3-plain",
+    "n": 1000000,
+    "hashes": {
+      "plain": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8"
+    }
+  },
+  {
+    "id": "size-3-trambig",
+    "n": 77428,
+    "hashes": {
+      "big": "9ed0da4ef8f42726034cb57d02ca53d953662a6c9c85deedc3ae0faf60f3a9d8"
+    }
+  },
+  {
+    "id": "size-3-tramblood",
+    "n": 77428,
+    "hashes": {
+      "blood": "9ed0da4ef8f42726034cb57d02ca53d953662a6c9c85deedc3ae0faf60f3a9d8"
+    }
+  },
+  {
+    "id": "size-3-traminlinemanual",
+    "n": 77428,
+    "hashes": {
+      "inlinemanual": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "size-3-tramold",
+    "n": 77428,
+    "hashes": {
+      "old": "9ed0da4ef8f42726034cb57d02ca53d953662a6c9c85deedc3ae0faf60f3a9d8"
+    }
+  },
+  {
+    "id": "size-3-tramwidemanual",
+    "n": 77428,
+    "hashes": {
+      "widemanual": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "size-3-widemanual",
+    "n": 1000000,
+    "hashes": {
+      "widemanual": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "size-3-wideraw",
+    "n": 1000000,
+    "hashes": {
+      "wideraw": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8"
+    }
+  }
+]

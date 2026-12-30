@@ -1,0 +1,190 @@
+namespace sounding
+// All objects belong to the AppKit hierarchy or the current autorelease pool.
+fn ask(o:u64,s:std.ffi.CStr) -> u64 needs { Mac } { Mac.msg(o,Mac.sel(s)) }
+fn set(o:u64,s:std.ffi.CStr,a:u64) needs { Mac } { let _=Mac.arg(o,Mac.sel(s),a) }
+fn ns(s:str) -> u64 needs { Mac } {
+ let b=zstr(s)
+ let v=Mac.string(ask(Mac.cls(c"NSString"),c"alloc"),Mac.sel(c"initWithBytes:length:encoding:"),b,s.len(),4)
+ ask(v,c"autorelease")
+}
+fn read(o:u64) -> str needs { Mac } {
+ textOf(ask(o,c"stringValue"))
+}
+fn textOf(v:u64) -> str needs { Mac } {
+ let n=Mac.arg(v,Mac.sel(c"lengthOfBytesUsingEncoding:"),4)
+ let b=Vec.filled<u8>(n+1,0)
+ let _=Mac.copy(v,Mac.sel(c"getCString:maxLength:encoding:"),mut b,n+1,4)
+ std.text.from_utf8_slice(b[0..n]) ?? ""
+}
+fn put(o:u64,s:str) needs { Mac } { set(o,c"setStringValue:",ns(s)) }
+fn title(o:u64,s:str) needs { Mac } { set(o,c"setTitle:",ns(s)) }
+fn hit(o:u64) -> bool needs { Mac } {
+ if ask(o,c"state")==1 { set(o,c"setState:",0); return true }
+ false
+}
+fn rgb(hex:u64) -> u64 needs { Mac } {
+ Mac.color(Mac.cls(c"NSColor"),Mac.sel(c"colorWithSRGBRed:green:blue:alpha:"),(hex/65536).to_f64()/255.0,(hex/256%256).to_f64()/255.0,(hex%256).to_f64()/255.0,1.0)
+}
+fn font(o:u64,size:f64,weight:f64,mono:bool) needs { Mac } {
+ let s=if mono {Mac.sel(c"monospacedSystemFontOfSize:weight:")} else {Mac.sel(c"systemFontOfSize:weight:")}
+ set(o,c"setFont:",Mac.font(Mac.cls(c"NSFont"),s,size,weight))
+}
+fn box(parent:u64,c:std.ffi.CStr,x:f64,y:f64,w:f64,h:f64) -> u64 needs { Mac } {
+ let o=Mac.rect(ask(Mac.cls(c),c"alloc"),Mac.sel(c"initWithFrame:"),Rect{x,y:700.0-y-h,w,h})
+ set(parent,c"addSubview:",o)
+ let _=ask(o,c"release")
+ o
+}
+fn panel(v:u64,x:f64,y:f64,w:f64,h:f64,color:u64) needs { Mac } {
+ let o=box(v,c"NSView",x,y,w,h)
+ set(o,c"setWantsLayer:",1)
+ let layer=ask(o,c"layer")
+ set(layer,c"setBackgroundColor:",ask(rgb(color),c"CGColor"))
+ let _=Mac.real(layer,Mac.sel(c"setCornerRadius:"),10.0)
+}
+const INK:u64=0x162b3a
+const TEAL:u64=0x00746c
+const MUTED:u64=0x516979
+fn label(v:u64,x:f64,y:f64,w:f64,s:str,sz:f64,color:u64) -> u64 needs { Mac } {
+ let o=box(v,c"NSTextField",x,y,w,sz+8.0)
+ set(o,c"setBezeled:",0)
+ set(o,c"setEditable:",0)
+ set(o,c"setDrawsBackground:",0)
+ set(o,c"setTextColor:",rgb(color))
+ set(o,c"setLineBreakMode:",4)
+ font(o,sz,0.29,false)
+ put(o,s)
+ o
+}
+fn field(v:u64,x:f64,y:f64,w:f64,s:str,hint:str) -> u64 needs { Mac } {
+ let o=box(v,c"NSTextField",x,y,w,25.0)
+ set(o,c"setBezelStyle:",1)
+ set(o,c"setUsesSingleLineMode:",1)
+ set(o,c"setPlaceholderString:",ns(hint))
+ font(o,14.0,0.0,false)
+ put(o,s)
+ o
+}
+fn button(v:u64,x:f64,y:f64,w:f64,s:str) -> u64 needs { Mac } {
+ let o=box(v,c"NSButton",x,y,w,30.0)
+ set(o,c"setButtonType:",6)
+ set(o,c"setBezelStyle:",1)
+ title(o,s)
+ o
+}
+struct UI {
+ app:u64,win:u64,name:u64,save:u64,next:u64,host:u64,port:u64,client:u64,connect:u64,retry:u64,
+ filter:u64,add:u64,remove:u64,subs:u64,topic:u64,body:u64,qos:u64,retain:u64,send:u64,
+ link:u64,count:u64,status:u64,query:u64,older:u64,newer:u64,tail:u64,rows:Vec<u64>,detail:u64,
+ rewind:u64,step:u64,play:u64,speed:u64,scope:u64,info:u64,bar:u64,output:u64,clear:u64
+}
+fn window(diag:bool) -> UI needs { Mac,std.sys.Stdio } {
+ if diag { sampleMemory("start") }
+ let app=ask(Mac.cls(c"NSApplication"),c"sharedApplication")
+ if diag { sampleMemory("shared") }
+ set(app,c"setActivationPolicy:",0)
+ let win=Mac.win(ask(Mac.cls(c"NSWindow"),c"alloc"),Mac.sel(c"initWithContentRect:styleMask:backing:defer:"),Rect{x:0.0,y:0.0,w:1110.0,h:700.0},7,2,0)
+ set(win,c"setReleasedWhenClosed:",0)
+ title(win,"Sounding   /   MQTT Workbench")
+ set(win,c"setBackgroundColor:",rgb(0xeff3f5))
+ set(win,c"setAppearance:",Mac.arg(Mac.cls(c"NSAppearance"),Mac.sel(c"appearanceNamed:"),ns("NSAppearanceNameAqua")))
+ if diag { sampleMemory("window") }
+ let v=ask(win,c"contentView")
+ let _=label(v,19.0,12.0,234.0,"Sounding",25.0,INK)
+ let clear=button(v,155.0,11.0,127.0,"Clear trace…")
+ let link=label(v,301.0,19.0,180.0,"OFFLINE",13.0,TEAL)
+ let count=label(v,488.0,19.0,601.0,"",13.0,MUTED)
+ panel(v,14.0,55.0,270.0,631.0,0xffffff)
+ let _=label(v,29.0,69.0,180.0,"CONNECTION",11.0,TEAL)
+ let name=field(v,29.0,91.0,127.0,"","Profile")
+ let next=button(v,156.0,88.0,60.0,"Next")
+ let save=button(v,213.0,88.0,60.0,"Save")
+ let host=field(v,29.0,123.0,160.0,"","IPv4")
+ let port=field(v,194.0,123.0,75.0,"","Port")
+ let client=field(v,29.0,155.0,240.0,"","Client ID")
+ let connect=button(v,24.0,186.0,122.0,"Connect")
+ let retry=button(v,143.0,186.0,130.0,"Retry on")
+ let status=label(v,29.0,222.0,242.0,"Ready",12.0,MUTED)
+ let _=label(v,29.0,260.0,240.0,"SUBSCRIPTIONS",11.0,TEAL)
+ let filter=field(v,29.0,282.0,240.0,"plant/#","Topic filter")
+ let add=button(v,24.0,312.0,125.0,"Subscribe")
+ let remove=button(v,146.0,312.0,128.0,"Remove")
+ let subs=label(v,29.0,351.0,240.0,"",13.0,INK)
+ let _=label(v,29.0,401.0,240.0,"PUBLISH",11.0,TEAL)
+ let topic=field(v,29.0,424.0,240.0,"plant/light","Topic")
+ let body=field(v,29.0,456.0,240.0,"on","UTF-8 payload")
+ let qos=button(v,24.0,488.0,113.0,"QoS 1")
+ let retain=button(v,136.0,488.0,138.0,"Retain off")
+ let send=button(v,24.0,525.0,250.0,"Publish")
+ let _=label(v,29.0,595.0,240.0,"MQTT 3.1.1   /   TCP",12.0,INK)
+ let _=label(v,29.0,618.0,240.0,"Plaintext · trusted networks only",12.0,MUTED)
+ let _=label(v,29.0,639.0,240.0,"Clean session · auto capture",12.0,MUTED)
+ panel(v,296.0,55.0,800.0,460.0,0xffffff)
+ let query=field(v,312.0,70.0,477.0,"","Filter topic or payload")
+ let older=button(v,797.0,67.0,94.0,"‹ Older")
+ let newer=button(v,887.0,67.0,96.0,"Newer ›")
+ let tail=button(v,979.0,67.0,105.0,"Live tail")
+ let _=label(v,313.0,110.0,747.0,"TIME  /  ms              FLOW         QoS       TOPIC                                                           PAYLOAD",11.0,MUTED)
+ let rows=Vec.new<u64>()
+ for i in 0..12u64 {
+    let y=132.0+i.to_f64()*26.0
+    if i%2==0 { panel(v,308.0,y,776.0,25.0,0xf1f6f7) }
+    let o=box(v,c"NSButton",312.0,y,767.0,25.0)
+    set(o,c"setButtonType:",6)
+
+    set(o,c"setBordered:",0)
+    set(o,c"setAlignment:",0)
+    font(o,12.0,0.0,true)
+    title(o,"")
+    rows.push(o)
+ }
+ let detail=field(v,312.0,466.0,768.0,"","Select a row for packet details")
+ set(detail,c"setEditable:",0)
+ set(detail,c"setSelectable:",1)
+ panel(v,296.0,527.0,800.0,159.0,0xd7ece9)
+ let _=label(v,312.0,541.0,330.0,"REPLAY   /   PRIVATE BROKER",12.0,TEAL)
+ let scope=field(v,610.0,538.0,468.0,"#","Topic filter · reset to apply")
+ let rewind=button(v,307.0,571.0,115.0,"Reset")
+ let step=button(v,422.0,571.0,115.0,"Step")
+ let play=button(v,537.0,571.0,115.0,"Play")
+ let speed=button(v,652.0,571.0,96.0,"1×")
+ let bar=box(v,c"NSProgressIndicator",762.0,577.0,313.0,17.0)
+ set(bar,c"setIndeterminate:",0)
+ let info=label(v,312.0,623.0,770.0,"",13.0,INK)
+ let output=label(v,312.0,650.0,770.0,"Disconnect before replay. Reset starts a fresh broker with the selected topics.",12.0,MUTED)
+ if diag { sampleMemory("widgets") }
+
+ set(win,c"setInitialFirstResponder:",connect)
+ let _=ask(win,c"center")
+ let menu=ask(Mac.cls(c"NSMenu"),c"new")
+ let item=ask(Mac.cls(c"NSMenuItem"),c"new")
+ let edit=ask(Mac.cls(c"NSMenu"),c"new")
+ title(edit,"Edit")
+ set(menu,c"addItem:",item)
+ set(item,c"setSubmenu:",edit)
+ let sel=Mac.sel(c"addItemWithTitle:action:keyEquivalent:")
+ let _=Mac.menu(edit,sel,ns("Copy"),Mac.sel(c"copy:"),ns("c"))
+ let _=Mac.menu(edit,sel,ns("Cut"),Mac.sel(c"cut:"),ns("x"))
+ let _=Mac.menu(edit,sel,ns("Paste"),Mac.sel(c"paste:"),ns("v"))
+ let _=Mac.menu(edit,sel,ns("Select All"),Mac.sel(c"selectAll:"),ns("a"))
+ let _=Mac.menu(edit,sel,ns("Close"),Mac.sel(c"performClose:"),ns("w"))
+ let _=Mac.menu(edit,sel,ns("Quit Sounding"),Mac.sel(c"terminate:"),ns("q"))
+ set(app,c"setMainMenu:",menu)
+ if diag { sampleMemory("menu") }
+ let _=ask(app,c"finishLaunching")
+ if diag { sampleMemory("launch") }
+ set(win,c"makeKeyAndOrderFront:",0)
+ set(app,c"activateIgnoringOtherApps:",1)
+ if diag { sampleMemory("front") }
+ UI { app,win,name,save,next,host,port,client,connect,retry,filter,add,remove,subs,topic,body,qos,retain,send,link,count,status,query,older,newer,tail,rows,detail,rewind,step,play,speed,scope,info,bar,output,clear }
+}
+fn events(u:UI) needs { Mac } {
+ let mode=ns("kCFRunLoopDefaultMode")
+ let date=ask(Mac.cls(c"NSDate"),c"distantPast")
+ for _i in 0..64 {
+    let e=Mac.event(u.app,Mac.sel(c"nextEventMatchingMask:untilDate:inMode:dequeue:"),std.u64.MAX,date,mode,1)
+    if e==0 { break }
+    set(u.app,c"sendEvent:",e)
+ }
+ let _=ask(u.app,c"updateWindows")
+}

@@ -1,0 +1,50 @@
+======================================================================
+Sounding [60485]: 64-bit    Footprint: 53 MB (16384 bytes per page)
+======================================================================
+
+  Dirty      Clean  Reclaimable    Regions    Category
+    ---        ---          ---        ---    ---
+  18 MB        0 B          0 B         13    Malloc Small
+  14 MB        0 B          0 B          3    Malloc Large
+6688 KB        0 B        10 MB         99    CoreAnimation
+5648 KB        0 B          0 B         14    Owned physical footprint (unmapped)
+2019 KB        0 B          0 B        998    __DATA_DIRTY
+1623 KB        0 B          0 B       1013    __DATA
+1328 KB        0 B          0 B         31    Untagged
+1216 KB        0 B          0 B         13    Malloc Metadata
+ 689 KB        0 B          0 B          1    page table
+ 624 KB        0 B          0 B          5    CoreUI Image Data
+ 617 KB        0 B          0 B        533    __AUTH
+ 352 KB        0 B       144 KB         20    Stack
+ 304 KB        0 B          0 B          1    Malloc Tiny
+ 272 KB      23 MB          0 B         39    mapped file
+ 218 KB        0 B          0 B       2689    unused dyld shared cache area
+ 192 KB        0 B        32 KB          1    Dispatch Continuations
+ 160 KB        0 B          0 B          2    CG Image
+ 128 KB        0 B          0 B          1    Accelerate Framework
+ 128 KB        0 B          0 B          4    __TPRO_CONST
+  64 KB        0 B          0 B          2    IOAccelerator
+  48 KB        0 B          0 B          3    IOKit
+  36 KB        0 B          0 B          1    __OBJC_RW
+  32 KB        0 B          0 B          1    Activity Tracing
+  32 KB        0 B          0 B          2    CoreGraphics
+  16 KB        0 B        16 KB          2    Foundation
+  16 KB        0 B          0 B          1    Deferred Reclaim
+  16 KB        0 B          0 B          1    CoreServices
+  16 KB        0 B          0 B          1    OS Alloc Once
+  16 KB        0 B          0 B          1    IOAccelerator (graphics)
+  16 KB        0 B          0 B          1    ColorSync
+    0 B     384 KB          0 B       1145    __TEXT
+    0 B      32 KB          0 B          3    __LINKEDIT
+    0 B      16 KB          0 B       1058    __DATA_CONST
+    0 B        0 B          0 B          1    __OBJC_RO
+    0 B        0 B          0 B          1    __FONT_DATA
+    0 B        0 B          0 B          1    __CTF
+    0 B        0 B          0 B       1052    __AUTH_CONST
+    ---        ---          ---        ---    ---
+  53 MB      24 MB        11 MB       8759    TOTAL
+
+Auxiliary data:
+    phys_footprint: 53 MB
+    phys_footprint_peak: 65 MB
+

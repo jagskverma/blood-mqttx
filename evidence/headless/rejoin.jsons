@@ -1,0 +1,119 @@
+{
+  "topic": "plant/state",
+  "payload": "P1-1",
+  "packet": {
+    "cmd": "publish",
+    "retain": false,
+    "qos": 0,
+    "dup": false,
+    "length": 17,
+    "topic": "plant/state",
+    "payload": {
+      "type": "Buffer",
+      "data": [
+        80,
+        49,
+        45,
+        49
+      ]
+    }
+  }
+}
+{
+  "topic": "plant/blue",
+  "payload": "P0-2",
+  "packet": {
+    "cmd": "publish",
+    "retain": false,
+    "qos": 0,
+    "dup": false,
+    "length": 16,
+    "topic": "plant/blue",
+    "payload": {
+      "type": "Buffer",
+      "data": [
+        80,
+        48,
+        45,
+        50
+      ]
+    }
+  }
+}
+{
+  "topic": "plant/gold",
+  "payload": "P1-3",
+  "packet": {
+    "cmd": "publish",
+    "retain": false,
+    "qos": 0,
+    "dup": false,
+    "length": 16,
+    "topic": "plant/gold",
+    "payload": {
+      "type": "Buffer",
+      "data": [
+        80,
+        49,
+        45,
+        51
+      ]
+    }
+  }
+}
+{
+  "topic": "plant/state",
+  "payload": "P1-1",
+  "packet": {
+    "cmd": "publish",
+    "retain": true,
+    "qos": 0,
+    "dup": false,
+    "length": 17,
+    "topic": "plant/state",
+    "payload": {
+      "type": "Buffer",
+      "data": [
+        80,
+        49,
+        45,
+        49
+      ]
+    }
+  }
+}
+{
+  "topic": "plant/hello",
+  "payload": "example \"message\"",
+  "packet": {
+    "cmd": "publish",
+    "retain": false,
+    "qos": 1,
+    "dup": false,
+    "length": 32,
+    "topic": "plant/hello",
+    "messageId": 1,
+    "payload": {
+      "type": "Buffer",
+      "data": [
+        101,
+        120,
+        97,
+        109,
+        112,
+        108,
+        101,
+        32,
+        34,
+        109,
+        101,
+        115,
+        115,
+        97,
+        103,
+        101,
+        34
+      ]
+    }
+  }
+}

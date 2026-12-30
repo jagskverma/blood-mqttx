@@ -1,0 +1,24 @@
+1798575503: mosquitto version 2.0.22 starting
+1798575503: Config loaded from lab/headless.conf.
+1798575503: Opening ipv4 listen socket on port 28873.
+1798575503: mosquitto version 2.0.22 running
+1798575503: New connection from 127.0.0.1:55279 on port 28873.
+1798575503: New client connected from 127.0.0.1:55279 as witness (p2, c1, k60).
+1798575503: witness 0 /hfp/#
+1798575503: New connection from 127.0.0.1:55280 on port 28873.
+1798575503: New client connected from 127.0.0.1:55280 as stable (p2, c1, k60).
+1798575503: stable 1 /hfp/#
+1798575503: New connection from 127.0.0.1:55281 on port 28873.
+1798575503: New client connected from 127.0.0.1:55281 as rust (p2, c1, k30).
+1798575503: rust 1 /hfp/#
+1798575503: New connection from 127.0.0.1:55282 on port 28873.
+1798575503: New client connected from 127.0.0.1:55282 as blood (p2, c1, k60).
+1798575503: blood 1 /hfp/#
+1798575503: New connection from 127.0.0.1:55283 on port 28873.
+1798575503: New client connected from 127.0.0.1:55283 as source (p2, c1, k60).
+1798575531: Client source disconnected.
+1798575531: Client witness disconnected.
+1798575531: Client blood closed its connection.
+1798575531: Client rust closed its connection.
+1798575531: Client stable closed its connection.
+1798575531: mosquitto version 2.0.22 terminating

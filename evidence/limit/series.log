@@ -1,0 +1,152 @@
+launch cap-0-blood
+cap-0-blood direct warm blood 10000 sent 213 complete 3023
+launch cap-0-rust
+cap-0-rust direct warm rust 10000 sent 133 complete 66521
+launch cap-0-stable
+cap-0-stable direct warm stable 10000 sent 139 complete 79071
+launch cap-0-rebuilt
+cap-0-rebuilt direct warm rebuilt 10000 sent 142 complete 66387
+launch cap-0-batch
+cap-0-batch direct warm batch 10000 sent 161 complete 11476
+launch cap-0-local
+cap-0-local direct warm local 10000 sent 192 complete 36819
+launch cap-0-both
+cap-0-both direct warm both 10000 sent 108 complete 15077
+launch cap-0-single
+cap-0-single direct warm single 10000 sent 199 complete 16502
+launch cap-0-trace
+cap-0-trace direct warm trace 10000 sent 258 complete 2178
+launch cap-1-generator
+cap-1-generator drainorig tiny drain 1000000 sent 68594 complete 68603
+launch cap-1-raw
+cap-1-raw drain tiny drain 1000000 sent 5075 complete 5129
+launch cap-1-originalw
+cap-1-originalw origw tiny blood 1000000 sent 3279951 complete 3410548
+launch cap-1-original
+cap-1-original orig tiny blood 1000000 sent 2625723 complete 2731228
+launch cap-1-prebuiltw
+cap-1-prebuiltw mosqw tiny blood 1000000 sent 3233656 complete 3444108
+launch cap-1-prebuilt
+cap-1-prebuilt mosq tiny blood 1000000 sent 2563637 complete 2769474
+launch cap-1-json
+cap-1-json direct tiny blood 1000000 sent 250997 complete 270119
+launch cap-1-trace
+cap-1-trace direct tiny trace 1000000 sent 126926 complete 139344
+launch cap-1-long
+cap-1-long direct tiny blood 5000000 sent 1215294 complete 1235635
+launch cap-1-rust
+cap-1-rust direct tiny rust 1000000 sent 3864937 complete 4268123
+launch cap-1-rebuilt
+cap-1-rebuilt direct tiny rebuilt 1000000 sent 4008994 complete 4406441
+launch cap-1-batch
+cap-1-batch direct tiny batch 1000000 sent 647155 complete 699741
+launch cap-1-local
+cap-1-local direct tiny local 1000000 sent 3403523 complete 3874636
+launch cap-1-both
+cap-1-both direct tiny both 1000000 sent 755295 complete 825169
+launch cap-1-single
+cap-1-single direct tiny single 1000000 sent 1676593 complete 1810169
+launch cap-1-tramnode
+cap-1-tramnode mosq hsl stable 77428 sent 460777 complete 1645418
+launch cap-1-tramrust
+cap-1-tramrust mosq hsl rust 77428 sent 541971 complete 1533805
+launch cap-1-tramblood
+cap-1-tramblood mosq hsl blood 77428 sent 458120 complete 481154
+launch cap-1-tramtrace
+cap-1-tramtrace mosq hsl trace 77428 sent 447344 complete 461109
+launch cap-1-tramdirect
+cap-1-tramdirect direct hsl blood 77428 sent 285300 complete 296051
+launch cap-1-tramtape
+cap-1-tramtape direct hsl trace 77428 sent 58815 complete 62158
+launch cap-1-trambatch
+cap-1-trambatch mosq hsl batch 77428 sent 274277 complete 556197
+launch cap-2-trambatch
+cap-2-trambatch mosq hsl batch 77428 sent 271440 complete 575214
+launch cap-2-tramtape
+cap-2-tramtape direct hsl trace 77428 sent 74768 complete 78715
+launch cap-2-tramdirect
+cap-2-tramdirect direct hsl blood 77428 sent 307206 complete 325266
+launch cap-2-tramtrace
+cap-2-tramtrace mosq hsl trace 77428 sent 308421 complete 318936
+launch cap-2-tramblood
+cap-2-tramblood mosq hsl blood 77428 sent 275759 complete 305646
+launch cap-2-tramrust
+cap-2-tramrust mosq hsl rust 77428 sent 332457 complete 1016474
+launch cap-2-tramnode
+cap-2-tramnode mosq hsl stable 77428 sent 280246 complete 979193
+launch cap-2-single
+cap-2-single direct tiny single 1000000 sent 1581335 complete 1730196
+launch cap-2-both
+cap-2-both direct tiny both 1000000 sent 785059 complete 883037
+launch cap-2-local
+cap-2-local direct tiny local 1000000 sent 3736723 complete 3870776
+launch cap-2-batch
+cap-2-batch direct tiny batch 1000000 sent 673822 complete 714877
+launch cap-2-rebuilt
+cap-2-rebuilt direct tiny rebuilt 1000000 sent 4520617 complete 4679695
+launch cap-2-rust
+cap-2-rust direct tiny rust 1000000 sent 4309321 complete 4688305
+launch cap-2-long
+cap-2-long direct tiny blood 5000000 sent 1166883 complete 1187662
+launch cap-2-trace
+cap-2-trace direct tiny trace 1000000 sent 107701 complete 116524
+launch cap-2-json
+cap-2-json direct tiny blood 1000000 sent 247128 complete 267727
+launch cap-2-prebuilt
+cap-2-prebuilt mosq tiny blood 1000000 sent 2652073 complete 2862259
+launch cap-2-prebuiltw
+cap-2-prebuiltw mosqw tiny blood 1000000 sent 3454639 complete 3675926
+launch cap-2-original
+cap-2-original orig tiny blood 1000000 sent 2804712 complete 3008792
+launch cap-2-originalw
+cap-2-originalw origw tiny blood 1000000 sent 3523620 complete 3747396
+launch cap-2-raw
+cap-2-raw drain tiny drain 1000000 sent 3930 complete 3979
+launch cap-2-generator
+cap-2-generator drainorig tiny drain 1000000 sent 48849 complete 48872
+launch cap-3-prebuiltw
+cap-3-prebuiltw mosqw tiny blood 1000000 sent 3296511 complete 3684623
+launch cap-3-batch
+cap-3-batch direct tiny batch 1000000 sent 661862 complete 712795
+launch cap-3-tramtrace
+cap-3-tramtrace mosq hsl trace 77428 sent 289903 complete 300325
+launch cap-3-original
+cap-3-original orig tiny blood 1000000 sent 2564883 complete 2804769
+launch cap-3-rebuilt
+cap-3-rebuilt direct tiny rebuilt 1000000 sent 4251372 complete 4615121
+launch cap-3-tramblood
+cap-3-tramblood mosq hsl blood 77428 sent 285902 complete 321921
+launch cap-3-originalw
+cap-3-originalw origw tiny blood 1000000 sent 3401474 complete 3680699
+launch cap-3-rust
+cap-3-rust direct tiny rust 1000000 sent 4116871 complete 4516294
+launch cap-3-tramrust
+cap-3-tramrust mosq hsl rust 77428 sent 276637 complete 1090119
+launch cap-3-raw
+cap-3-raw drain tiny drain 1000000 sent 10338 complete 10433
+launch cap-3-long
+cap-3-long direct tiny blood 5000000 sent 1207221 complete 1226719
+launch cap-3-tramnode
+cap-3-tramnode mosq hsl stable 77428 sent 270062 complete 979744
+launch cap-3-generator
+cap-3-generator drainorig tiny drain 1000000 sent 45338 complete 45354
+launch cap-3-trace
+cap-3-trace direct tiny trace 1000000 sent 106591 complete 116554
+launch cap-3-single
+cap-3-single direct tiny single 1000000 sent 1794781 complete 1954078
+launch cap-3-trambatch
+cap-3-trambatch mosq hsl batch 77428 sent 294272 complete 593914
+launch cap-3-json
+cap-3-json direct tiny blood 1000000 sent 238670 complete 254664
+launch cap-3-both
+cap-3-both direct tiny both 1000000 sent 786345 complete 813717
+launch cap-3-tramtape
+cap-3-tramtape direct hsl trace 77428 sent 73379 complete 77092
+launch cap-3-prebuilt
+cap-3-prebuilt mosq tiny blood 1000000 sent 2548502 complete 2754963
+launch cap-3-local
+cap-3-local direct tiny local 1000000 sent 3319594 complete 3670807
+launch cap-3-tramdirect
+cap-3-tramdirect direct hsl blood 77428 sent 297047 complete 305779
+launch cap-4-native
+cap-4-native mosqw timed all 40 sent 27845280 complete 27845664

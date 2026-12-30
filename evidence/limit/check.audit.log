@@ -1,0 +1,15 @@
+verified check-0-batch 10000
+verified check-0-blood 10000
+verified check-0-rust 10000
+verified check-1-batch 1000000
+verified check-1-blood 1000000
+verified check-1-extended 25000000
+verified check-1-rust 1000000
+verified check-2-batch 1000000
+verified check-2-blood 1000000
+verified check-2-extended 25000000
+verified check-2-rust 1000000
+verified check-3-batch 1000000
+verified check-3-blood 1000000
+verified check-3-extended 25000000
+verified check-3-rust 1000000

@@ -1,0 +1,80 @@
+namespace verifier
+@derive(std.Json)
+struct Stats {
+ rows:u64=0, retained:u64=0, wrong:u64=0, order:u64=0, missing:u64=0, extra:u64=0,
+ replayErrors:u64=0, repeats:u64=0, previous:u64=0, restored:Vec<u64> = []
+}
+struct Audit { s:Stats, times:Vec<u64> }
+fn accept(mut a:Audit,topic:str,payload:str,retained:bool,q:u64) {
+ a.s.rows+=1
+ if payload.len()<4 { a.s.wrong+=1; return }
+ let id=std.num.parse_u64(payload[3..payload.len()]) ?? 0
+ if id==0 || id>=a.times.len() { a.s.wrong+=1; return }
+ let channel=if id%10000==1 {"plant/state"} else if id%2==0 {"plant/blue"} else {"plant/gold"}
+ if topic!=channel || payload!="P${id%2}-$id" || q!=0 { a.s.wrong+=1 }
+ if retained {
+    a.s.retained+=1
+    a.s.restored.push(id)
+    return
+ }
+ if id<a.s.previous { a.s.order+=1 }
+ if id==a.s.previous { a.s.repeats+=1 }
+ a.times[id]+=1
+ a.s.previous=id
+}
+fn finish(mut a:Audit) {
+ for id in 1..a.times.len() {
+    let expected=if id%10000==9999 {0u64} else if id%10000==9998 {2u64} else {1u64}
+    let actual=a.times[id]
+    if actual>expected { a.s.extra+=actual-expected }
+    else { a.s.missing+=expected-actual }
+ }
+}
+fn fromText(mut a:Audit,s:str) {
+ let i=0u64
+ while i<s.len() {
+    let j=s.find_from("\n",i) ?? s.len()
+    let fields=s[i..j].clone().split("|")
+    if fields.len()==2 { accept(mut a,fields[0],fields[1],false,0) }
+    else if fields.len()==4 { accept(mut a,fields[0],fields[1],fields[2]=="1",std.num.parse_u64(fields[3]) ?? 9) }
+    else { a.s.wrong+=1 }
+    i=j+1
+ }
+}
+pub fn main() fails { std.sys.IoError,std.Malformed } {
+ provide { sounding.Mac,std.sys.Host } {
+    let args=std.os.args()
+    let base=args[0].clone()
+    let n=std.num.parse_u64(args[1]) ?? 0
+    let a=Audit{s:Stats{},times:Vec.filled<u64>(n+1,0)}
+    if args[2]=="tape" {
+        let t=sounding.openTape("$base/MQTTX-profile/session.st")
+        assert !t.full
+        let d=sounding.Deck{filter:"#"}
+        // Independent single-topic retained-state oracle. Each actual
+        // delivery must reference the right payload at the right instant.
+        let expected=0u64
+        let snapshot=0u64
+        let active=false
+        for i in 0..t.count {
+            let .Some(r)=sounding.fetch(mut t,i) else { break }
+            if r.kind==sounding.RX { accept(mut a,r.topic,sounding.payload(r),r.retain,r.qos) }
+            sounding.route(mut d,r)
+            let restore=r.kind==sounding.UP && snapshot!=0
+            if r.kind==sounding.UP { active=true }
+            if r.kind==sounding.DOWN { active=false }
+            if r.kind==sounding.RX && r.retain { snapshot=i }
+            if (active && r.kind==sounding.RX) || restore {
+                let wanted=if restore {snapshot} else {i}
+                if expected%40>=d.inbox.len() || d.inbox[expected%40]!=(sounding.Delivery{source:wanted,at:r.at,restored:restore}) { a.s.replayErrors+=1 }
+                expected+=1
+            }
+            if d.delivered!=expected { a.s.replayErrors+=1 }
+        }
+        std.sys.Stdio.eprintln("broker sessions=${d.sessions} routed=${d.delivered} restored=${d.redelivered} retained=${d.retained.len()} cursor=${d.cursor}")
+        let _=sounding.Mac.shut(t.f)
+    } else { fromText(mut a,std.sys.Fs.read_text("$base/${args[2]}")?) }
+    finish(mut a)
+    std.sys.Stdio.write_out("${std.json.encode(a.s)}\n")?
+ }
+}

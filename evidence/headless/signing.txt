@@ -1,0 +1,12 @@
+Executable=/workspace/mqttx/.lab/cli/mqttx-cli-macos-arm64
+Identifier=com.electron.mqttx.cli
+CodeDirectory v=20500 size=592194 flags=0x10000(runtime) hashes=18495+7 location=embedded
+Signature size=8977
+Authority=(unavailable)
+TeamIdentifier=26N6HYJLZA
+Executable=/workspace/mqttx/.lab/cli/mqttx-cli-rs-macos-arm64
+Identifier=com.electron.mqttx.cli.rs
+CodeDirectory v=20500 size=19269 flags=0x10000(runtime) hashes=596+2 location=embedded
+Signature size=8977
+Authority=(unavailable)
+TeamIdentifier=26N6HYJLZA

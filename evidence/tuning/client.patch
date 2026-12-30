@@ -1,0 +1,39 @@
+--- upstream/client.blood
++++ vendor/client.blood
+@@ -133,6 +133,12 @@
+ /// Is there anything to write.
+ pub fn Client.has_output(c: Client) -> bool { c.out.len() > 0 }
+ 
++/// Sounding extension. Move the complete FIFO without shifting the rest
++/// of the queue on every delivery.
++pub fn Client.take_events(mut c: Client) -> Vec<Event> {
++    std.mem.replace(mut c.events, Vec.new<Event>())
++}
++
+ /// The next event, oldest first.
+ pub fn Client.next_event(mut c: Client) -> Option<Event> {
+     if c.events.len() == 0 { return Option<Event>.None }
+@@ -179,17 +185,20 @@
+ 
+ priv fn receive_inner(mut c: Client, data: [u8], now_ms: u64) fails { mqtt.Error } {
+     c.rx.push_bytes(data)
+-    loop {
+-        let got = decode(c.rx.view_of(), c.limits)?
++    // Sounding patch. Compact only the unfinished packet, once per read.
++    let offset = 0u64
++    while offset < c.rx.len() {
++        let got = decode(c.rx.view_of()[offset..c.rx.len()], c.limits)?
+         match move got {
+             .None => break,
+             .Some((p, used)) => {
+-                c.rx.consume(used)
++                offset += used
+                 handle(mut c, move p, now_ms)?
+                 if c.state == .Closed { break }
+             }
+         }
+     }
++    c.rx.consume(offset)
+ }
+ 
+ priv fn violation(detail: str) -> mqtt.Error {

@@ -1,0 +1,21 @@
+ok: built sounding.main -> /workspace/mqttx/.lab/head-clean/sounding-sub
+ok listed=0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0
+ok: built sounding.main -> Sounding.app/Contents/MacOS/Sounding
+ok: built generator.main -> .lab/stream
+ok: built bench.main -> .lab/bench
+ok: built report.main -> .lab/report
+ok: built sampler.main -> .lab/sampler
+ok: built pooled.main -> .lab/pooled
+ok: built observe.main -> .lab/observe
+ok: built headbench.main -> .lab/headbench
+ok: built headreport.main -> .lab/headreport
+ok: built paired.main -> .lab/compare
+ok: built verifier.main -> .lab/verify
+Sounding.app/Contents/MacOS/Sounding: OK
+sounding-sub: OK
+.lab/stream: OK
+.lab/sampler: OK
+.lab/observe: OK
+.lab/headbench: OK
+.lab/headreport: OK
+.lab/verify: OK

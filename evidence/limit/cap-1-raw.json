@@ -1,0 +1,1 @@
+{"id":"cap-1-raw","route":"drain","source":"tiny","kind":"drain","rep":1,"total":1000000,"load":[2.12451171875,3.603515625,4.30224609375],"ok":true,"events":[],"clients":[],"listening":true,"ready":true,"begin":1798575357275354,"sent":1798575357280429,"drain":1798575357280483,"complete":5129,"loadEnd":[2.12451171875,3.603515625,4.30224609375]}

@@ -1,0 +1,9 @@
+nice: setpriority: Operation not permitted
+ok: built sounding.main -> Sounding.app/Contents/MacOS/Sounding
+ok: built generator.main -> .lab/stream
+ok: built bench.main -> .lab/bench
+ok: built report.main -> .lab/report
+ok: built sampler.main -> .lab/sampler
+ok: built pooled.main -> .lab/pooled
+ok: built paired.main -> .lab/compare
+ok: built verifier.main -> .lab/verify

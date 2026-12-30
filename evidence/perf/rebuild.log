@@ -1,0 +1,21 @@
+release matches
+gap matches
+match matches
+read matches
+stages matches
+.lab/perf/rebuilt/.lab/perf/probe .lab/perf/probe differ: char 617, line 1
+probe differs
+.lab/perf/rebuilt/.lab/perf/large .lab/perf/large differ: char 617, line 1
+large differs
+old/sounding-sub matches
+plain/sounding-sub matches
+oldmeter/sounding-sub matches
+newmeter/sounding-sub matches
+big/sounding-sub matches
+old-micro matches
+direct-micro matches
+scan-micro matches
+pairs-micro matches
+io matches
+rs with original Cargo path matches
+wide with original Cargo path matches

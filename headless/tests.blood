@@ -1,0 +1,89 @@
+namespace sounding
+test "clean packet quotes strings and preserves octets and message ids" {
+ let b=std.bytes.Bytes.new()
+ jsonPacket(mut b,Row{kind:RX,at:2,topic:"a/\"sensor",qos:2,id:12,dup:true,retain:true,body:[0,255,65]})
+ let root=std.json.Cursor.new(b.view_of())
+ assert root.field("topic")?.as_str()?=="a/\"sensor"
+ let p=root.field("packet")?
+ assert p.field("length")?.as_u64()?==16 && p.field("messageId")?.as_u64()?==12
+ assert p.field("dup")?.as_bool()? && p.field("retain")?.as_bool()?
+ assert p.field("payload")?.field("data")?.decode<Vec<u8>>()?==[0u8,255u8,65u8]
+}
+test "clean packet encodes empty and multiline payloads" {
+ for text in ["","hello\n\"world\"","ひ"] {
+    let b=std.bytes.Bytes.new()
+    jsonPacket(mut b,Row{kind:RX,at:0,topic:"test",body:std.bytes.of_str(text)})
+    let root=std.json.Cursor.new(b.view_of())
+    assert root.field("payload")?.as_str()?==text
+    assert root.field("packet")?.field("payload")?.field("data")?.decode<Vec<u8>>()?==std.bytes.of_str(text)
+ }
+}
+test "trace sink writes the desktop format" {
+ provide { Mac,std.sys.Host } {
+    let tmp=std.r#test.TempDir.with_prefix("sub-capture")?
+    defer tmp.close_quiet()
+    let path=tmp.join("wire.st")?
+    let t=openTape(path)
+    acceptRow(mut t,Row{at:2,kind:UP,topic:"session"})
+    acceptRow(mut t,Row{at:7,kind:RX,topic:"x",qos:1,body:[100u8]})
+    emit(mut t)
+    assert !t.full && t.count==2
+    let _=Mac.shut(t.f)
+    let log=openTape(path)
+    let .Some(msg)=fetch(mut log,1) else {assert false;return}
+    assert msg.kind==RX && msg.topic=="x" && msg.body[0]==100
+    let _=Mac.shut(log.f)
+ }
+}
+test "direct JSON string writer matches reference at escapes and boundaries" {
+ let b=std.bytes.Bytes.new()
+ for n in [0u64,1,31,32,33,1024,65536] {
+    for ch in 0..=127u64 {
+        let data=Vec.filled<u8>(n,34)
+        data.push(ch.to_u8())
+        data.push(92)
+        data.push(65)
+        let s=std.text.from_utf8_slice(data)?
+        if n>=65536 && ch!=10 && ch!=32 && ch!=92 {continue}
+        b.clear()
+        b.push_str("before-")
+        payloadText(mut b,data)
+        assert b.to_str()?=="before-${std.json.encode(s)}"
+    }
+ }
+ let data=Vec.filled<u8>(70,65)
+ data.push(0xc0)
+ data.push(0x80)
+ b.clear()
+ payloadText(mut b,data)
+ assert b.to_str()?=="null"
+}
+test "decimal JSON array preserves every octet and prior records" {
+ let b=std.bytes.Bytes.new()
+ let body=Vec.new<u8>()
+ for i in 0..=255u64 {body.push(i.to_u8())}
+ for n in [0u64,1,10,11,100,101,256] {
+    b.push_str("unchanged")
+    let pos=b.len()
+    b.push_byte(91)
+    octets(mut b,body[0..n])
+    b.push_byte(93)
+    assert b.to_str_range(pos-9,pos)?=="unchanged"
+    let actual=std.json.decode<Vec<u8>>(b.to_str_range(pos,b.len())?)?
+    assert actual.len()==n
+    for i in 0..n {assert actual[i]==body[i]}
+ }
+}
+test "multi-record JSON preserves long unicode and escaped topics" {
+ let topic="météo/北/\\\"\n/測定"
+ let payload="☀ \"value\" 住民 1234567890 ☃ \\ 😀"
+ let b=std.bytes.Bytes.new()
+ for i in 0..300u64 {
+    let start=b.len()
+    jsonPacket(mut b,Row{kind:RX,at:i,topic:topic.clone(),qos:i%3,id:i,body:std.bytes.of_str(payload)})
+    let root=std.json.Cursor.new(b.view_of()[start..b.len()])
+    assert root.field("topic")?.as_str()?==topic && root.field("payload")?.as_str()?==payload
+    assert root.field("packet")?.field("topic")?.as_str()?==topic
+ }
+ assert b.len()>65536
+}

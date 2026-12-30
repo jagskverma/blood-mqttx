@@ -1,0 +1,15 @@
+mosq.tgz: OK
+make: error: couldn't create cache file '/var/folders/tmp/release/T/xcrun_db-EP8HtedS' (errno=Operation not permitted)
+make: error: couldn't create cache file '/var/folders/tmp/release/T/xcrun_db-rk4Du85y' (errno=Operation not permitted)
+2026-12-30 01:25:58.764 xcodebuild[8771:10146333]  DVTFilePathFSEvents: Failed to start fs event stream.
+make: Nothing to be done for `all'.
+make: error: couldn't create cache file '/var/folders/tmp/release/T/xcrun_db-5ztYSHuf' (errno=Operation not permitted)
+make: error: couldn't create cache file '/var/folders/tmp/release/T/xcrun_db-aLh2GQmJ' (errno=Operation not permitted)
+2026-12-30 01:26:00.311 xcodebuild[8824:10146779]  DVTFilePathFSEvents: Failed to start fs event stream.
+make: Nothing to be done for `all'.
+make: error: couldn't create cache file '/var/folders/tmp/release/T/xcrun_db-WXqyez5m' (errno=Operation not permitted)
+make: error: couldn't create cache file '/var/folders/tmp/release/T/xcrun_db-5yGpJa8C' (errno=Operation not permitted)
+2026-12-30 01:26:01.866 xcodebuild[8926:10147260]  DVTFilePathFSEvents: Failed to start fs event stream.
+cc pub_client.o pub_shared.o client_props.o client_shared.o ../lib/libmosquitto.a -o mosquitto_pub  -L../lib  -pthread 
+cc sub_client.o sub_client_output.o client_props.o client_shared.o ../lib/libmosquitto.a -o mosquitto_sub  -L../lib  -pthread 
+cc rr_client.o client_props.o client_shared.o pub_shared.o sub_client_output.o ../lib/libmosquitto.a -o mosquitto_rr  -L../lib  -pthread 

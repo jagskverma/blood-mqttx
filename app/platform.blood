@@ -1,0 +1,54 @@
+namespace sounding
+@repr(C) @derive(Copy)
+struct Rect { x:f64, y:f64, w:f64, h:f64 }
+@repr(C) @derive(Copy)
+struct Poll { fd:i32, events:i16, ready:i16 }
+extern service Mac {
+ fn pid() -> i32 = "getpid"
+ fn usage(pid:i32,ver:i32,@ptr mut usage:[u64]) -> i32 = "proc_pid_rusage"
+ fn now(clock:u32) -> u64 = "clock_gettime_nsec_np"
+ fn sleep(us:u32) -> i32 = "usleep"
+ fn cls(n:std.ffi.CStr) -> u64 = "objc_getClass"
+ fn sel(n:std.ffi.CStr) -> u64 = "sel_registerName"
+ fn msg(obj:u64, s:u64) -> u64 = "objc_msgSend"
+ fn arg(obj:u64, s:u64, a:u64) -> u64 = "objc_msgSend"
+ fn real(obj:u64, s:u64, a:f64) -> u64 = "objc_msgSend"
+ fn rect(obj:u64, s:u64, move r:Rect) -> u64 = "objc_msgSend"
+ fn win(obj:u64, s:u64, move r:Rect, style:u64, backing:u64, delayed:u64) -> u64 = "objc_msgSend"
+ fn string(obj:u64, s:u64, @ptr data:[u8], len:u64, enc:u64) -> u64 = "objc_msgSend"
+ fn copy(obj:u64, s:u64, @ptr mut data:[u8], len:u64, enc:u64) -> u64 = "objc_msgSend"
+ fn font(obj:u64,s:u64,sz:f64,weight:f64) -> u64 = "objc_msgSend"
+ fn color(obj:u64,s:u64,r:f64,g:f64,b:f64,a:f64) -> u64 = "objc_msgSend"
+ fn event(obj:u64,s:u64,mask:u64,date:u64,mode:u64,deq:u64) -> u64 = "objc_msgSend"
+ fn file(@ptr path:[u8], mode:std.ffi.CStr) -> u64 = "fopen"
+ fn seek(f:u64,pos:i64,dir:i32) -> i32 = "fseek"
+ fn tell(f:u64) -> i64 = "ftell"
+ fn get(@ptr mut buf:[u8], unit:u64, n:u64,f:u64) -> u64 = "fread"
+ fn put(@ptr buf:[u8], unit:u64,n:u64,f:u64) -> u64 = "fwrite"
+ fn flush(f:u64) -> i32 = "fflush"
+ fn shut(f:u64) -> i32 = "fclose"
+ fn socket(domain:i32,kind:i32,protocol:i32) -> i32 = "socket"
+ fn option(fd:i32,level:i32,k:i32,@ptr data:[u8],n:u32) -> i32 = "setsockopt"
+ fn menu(obj:u64,s:u64,name:u64,action:u64,key:u64) -> u64 = "objc_msgSend"
+ fn truncate(fd:i32,n:i64) -> i32 = "ftruncate"
+ fn fileno(f:u64) -> i32 = "fileno"
+ fn lock(fd:i32,op:i32) -> i32 = "flock"
+ fn connect(fd:i32,@ptr addr:[u8],n:u32) -> i32 = "connect"
+ fn poll(mut p:Poll,n:u32,ms:i32) -> i32 = "poll"
+ fn read(fd:i32,mut buf:[u8]) -> i64 = "read"
+ fn write(fd:i32,buf:[u8]) -> i64 = "write"
+ fn close(fd:i32) -> i32 = "close"
+}
+fn ms() -> u64 needs { Mac } { Mac.now(6)/1000000 }
+fn zstr(s:str) -> Vec<u8> {
+ let b = std.bytes.of_str(s)
+ b.push(0)
+ b
+}
+
+fn sampleMemory(label:str) needs { Mac,std.sys.Stdio } {
+ let stats=Vec.filled<u64>(40,0)
+ if Mac.usage(Mac.pid(),4,mut stats)==0 {
+    std.sys.Stdio.eprintln("MEM $label ${stats[8]/1024} ${stats[9]/1024} ${stats[30]/1024}")
+ }
+}

@@ -1,0 +1,20 @@
+// Cross-check the conversion against the independent process CPU clock.
+namespace timebase
+pub fn main() {
+ provide {sounding.Mac,limits.Base,std.sys.Host} {
+    let v=Vec.filled<u32>(2,0)
+    assert limits.Base.info(mut v)==0
+    let r=Vec.filled<u64>(40,0)
+    let pid=sounding.Mac.pid()
+    assert sounding.Mac.usage(pid,4,mut r)==0
+    let before=r[2]+r[3]
+    let start=sounding.Mac.now(12)
+    let stop=start
+    while stop<start+50000000 {stop=sounding.Mac.now(12)}
+    assert sounding.Mac.usage(pid,4,mut r)==0
+    let ticks=r[2]+r[3]-before
+    let converted=limits.nano(ticks)
+    std.sys.Stdio.eprintln("ratio=${v[0]}/${v[1]} ticks=$ticks converted_ns=$converted clock_ns=${stop-start}")
+    assert converted>49000000 && converted<51000000
+ }
+}

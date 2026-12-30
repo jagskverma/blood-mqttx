@@ -1,0 +1,77 @@
+namespace headreport
+struct Metrics {
+ lag:Vec<u64> = [], start:u64=0, end:u64=0, sent:u64=0,
+ idle:u64=0, steady:u64=0, peak:u64=0, charge:u64=0, physidle:u64=0, physhigh:u64=0,
+ life:u64=0, helpers:u64=0, server:u64=0, count:u64=0, size:u64=0, installed:u64=0
+}
+fn read(name:str) -> Metrics needs {std.sys.Fs} fails {std.sys.IoError,std.json.Bad} {
+ let bytes=std.sys.Fs.read("evidence/headless/$name.json")?
+ let c=std.json.Cursor.new(bytes)
+ assert c.field("ok")?.as_bool()?
+ let m=Metrics{}
+ m.start=c.field("startup")?.as_u64()?
+ m.count=c.field("n")?.as_u64()?
+ m.size=c.field("bytes")?.as_u64()?
+ m.installed=c.field("installed")?.as_u64()?
+ m.lag=c.field("us")?.decode<Vec<u64>>()?
+ let last=m.lag.len()-1
+ let origin=c.field("start")?.as_u64()?*1000
+ m.end=c.field("seen")?.index(last)?.index(1)?.as_u64()?-origin
+ m.sent=c.field("sent")?.index(last)?.index(1)?.as_u64()?-origin
+ let rss=c.field("rss")?
+ let idle=Vec.new<u64>()
+ let phys=Vec.new<u64>()
+ let steady=Vec.new<u64>()
+ let charge=Vec.new<u64>()
+ while true {
+    let .Some(sample)=rss.next_elem()? else {break}
+    let phase=sample.index(1)?.as_str()?
+    let total=sample.index(2)?.as_u64()?+sample.index(3)?.as_u64()?
+    let bytesUsed=sample.index(8)?.as_u64()?+sample.index(9)?.as_u64()?
+    m.peak=std.num.max(m.peak,total)
+    m.helpers=std.num.max(m.helpers,sample.index(4)?.as_u64()?)
+    m.physhigh=std.num.max(m.physhigh,bytesUsed)
+    m.life=std.num.max(m.life,sample.index(10)?.as_u64()?)
+    m.server=std.num.max(m.server,sample.index(5)?.as_u64()?)
+    if phase=="idle" {idle.push(total);phys.push(bytesUsed)}
+    if phase=="steady" {steady.push(total);charge.push(bytesUsed)}
+ }
+ assert !idle.is_empty() && !charge.is_empty()
+ m.idle=report.percentile(move idle,50)
+ m.steady=report.percentile(move steady,50)
+ m.physidle=report.percentile(move phys,50)
+ m.charge=report.percentile(move charge,50)
+ m
+}
+fn median(x:u64,y:u64,z:u64) -> u64 { report.percentile([x,y,z],50) }
+fn emit(name:str,m:Metrics) needs {std.sys.Stdio} fails {std.sys.IoError} {
+ let through=if m.count<1000 {0.0} else {m.count.to_f64()*1000000.0/m.end.to_f64()}
+ std.sys.Stdio.write_out("$name,${m.start},${m.idle},${m.steady},${m.peak},${m.physidle},${m.charge},${m.physhigh},${m.life},${m.helpers},${m.server},${m.installed},${m.size},${m.lag.len()},${report.percentile(m.lag.clone(),50)},${report.percentile(m.lag.clone(),95)},${m.sent},${m.end},$through\n")?
+}
+pub fn main() fails {std.sys.IoError,std.json.Bad} {
+ provide {std.sys.Host} {
+    let series=std.os.args()[0].clone()
+    std.sys.Stdio.write_out("trial,subscribe_ms,idle_KiB,steady_KiB,peak_KiB,idle_phys_KiB,steady_phys_KiB,peak_phys_KiB,life_phys_KiB,helpers,broker_KiB,install_B,output_B,observations,p50_us,p95_us,sent_us,complete_us,msg_s\n")?
+    for workload in ["quiet","burst"] {
+        for k in ["stable","rust","blood","window","trace"] {
+            let key="$series-$workload"
+            let a=read("$key-1-$k")?
+            let b=read("$key-2-$k")?
+            let c=read("$key-3-$k")?
+            emit("$key-1-$k",a)?
+            emit("$key-2-$k",b)?
+            emit("$key-3-$k",c)?
+            assert a.count==b.count && b.count==c.count && a.size==b.size && b.size==c.size
+            let m=Metrics{count:a.count,size:a.size,installed:a.installed,
+              start:median(a.start,b.start,c.start), end:median(a.end,b.end,c.end), sent:median(a.sent,b.sent,c.sent),
+              idle:median(a.idle,b.idle,c.idle), steady:median(a.steady,b.steady,c.steady),peak:median(a.peak,b.peak,c.peak),
+              physidle:median(a.physidle,b.physidle,c.physidle),charge:median(a.charge,b.charge,c.charge),physhigh:median(a.physhigh,b.physhigh,c.physhigh),
+              life:median(a.life,b.life,c.life),helpers:median(a.helpers,b.helpers,c.helpers),server:median(a.server,b.server,c.server)}
+            for x in a.lag {m.lag.push(x)}
+            for x in b.lag {m.lag.push(x)}
+            for x in c.lag {m.lag.push(x)}
+            emit("$key-median-$k",m)?
+        }
+    }
+ }
+}

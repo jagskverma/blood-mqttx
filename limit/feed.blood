@@ -1,0 +1,177 @@
+// Local single-subscriber MQTT 3.1.1 fixture. The only listen addresses
+// are 127.0.0.1:28875 (pre-encoded broker) and :28874 (publisher drain).
+namespace sounding
+extern service Local {
+ fn bind(fd:i32,@ptr sa:[u8],size:u32) -> i32 = "bind"
+ fn listen(fd:i32,n:i32) -> i32 = "listen"
+ fn accept(fd:i32,sa:u64,len:u64) -> i32 = "accept"
+ fn stat(pid:i32,flavor:i32,arg:u64,@ptr mut buf:[u32],size:i32) -> i32 = "proc_pidinfo"
+}
+fn number(s:str) -> u64 {std.num.parse_u64(s) ?? 0}
+fn addr(port:u64) -> Vec<u8> {
+ [16u8,2u8,(port/256).to_u8(),(port%256).to_u8(),127u8,0u8,0u8,1u8,0u8,0u8,0u8,0u8,0u8,0u8,0u8,0u8]
+}
+fn sendBlock(fd:i32,b:[u8]) needs {Mac} {
+ let pos=0u64
+ while pos<b.len() {
+    let n=Mac.write(fd,b[pos..std.num.min(b.len(),pos+262144)])
+    assert n>0
+    pos+=n.to_u64()
+ }
+}
+fn receive(fd:i32,n:u64) -> Vec<u8> needs {Mac} {
+ let b=Vec.filled<u8>(n,0)
+ let i=0u64
+ while i<n {
+    let got=Mac.read(fd,mut b.items.slice_mut(i,n))
+    assert got>0
+    i+=got.to_u64()
+ }
+ b
+}
+fn handshake(fd:i32,kind:u8) -> Vec<u8> needs {Mac} {
+ let h=receive(fd,2)
+ assert h[0]==kind && h[1]<128
+ receive(fd,h[1].to_u64())
+}
+fn server(sub:bool) -> i32 needs {Mac,Local,std.sys.Stdio} {
+ let s=Mac.socket(2,1,0)
+ let yes:Vec<u8> = [1,0,0,0]
+ assert s>=0 && Mac.option(s,65535,4,yes,4)==0
+ assert Local.bind(s,addr(if sub {28875} else {28874}),16)==0 && Local.listen(s,1)==0
+ std.sys.Stdio.eprintln("LISTEN")
+ let fd=Local.accept(s,0,0)
+ let _=Mac.close(s)
+ assert fd>=0
+ let p=handshake(fd,16)
+ assert p.len()>=12 && p[6]==4
+ sendBlock(fd,[32u8,2u8,0u8,0u8])
+ if sub {
+    let r=handshake(fd,130)
+    assert r.len()>=6 && r[r.len()-1]==1
+    let filter=std.text.from_utf8_slice(r[4..r.len()-1]) ?? ""
+    assert filter=="plant/#" || filter=="/hfp/#"
+    sendBlock(fd,[144u8,3u8,r[0],r[1],1u8])
+ }
+ fd
+}
+fn source(port:u64) -> i32 needs {Mac} fails { mqtt.Error } {
+ let fd=Mac.socket(2,1,0)
+ assert fd>=0 && Mac.connect(fd,addr(port),16)==0
+ sendBlock(fd,mqtt.encode(.Connect(mqtt.Connect{client_id:"source"}))?)
+ assert receive(fd,4)==[32u8,2u8,0u8,0u8]
+ fd
+}
+fn frame(mut b:std.bytes.Bytes,t:str,p:str,retained:bool) {
+ b.push_byte(if retained {49u8} else {48u8})
+ let n=t.len()+2+p.len()
+ assert n<16384
+ if n>=128 {b.push_byte(((n%128)+128).to_u8()); n/=128}
+ b.push_byte(n.to_u8())
+ b.push_u16_be(t.len().to_u16())
+ b.push_str(t)
+ b.push_str(p)
+}
+fn prepare(name:str) needs {Mac,std.sys.Fs,std.sys.Stdio} fails {std.sys.IoError,std.Malformed} {
+ let path=".lab/limit/$name"
+ let b=std.bytes.Bytes.new()
+ if name=="tiny" || name=="pub" || name=="warm" {
+    let count=if name=="warm" {10000u64} else {1000000u64}
+    for i in 1..=count {
+        let id=if i%10000==9999 {i-1} else {i}
+        let topic=if i%10000==1 {"plant/state"} else if id%2==0 {"plant/blue"} else {"plant/gold"}
+        frame(mut b,topic,"P${id%2}-$id",name=="pub" && i%10000==1)
+    }
+ } else {
+    let txt=std.sys.Fs.read_text("$path.txt")?
+    let pos=0u64
+    while pos<txt.len() {
+        let mid=txt.find_from(" {\"",pos) ?? txt.len()
+        let end=txt.find_from("\n",pos) ?? txt.len()
+        assert mid<end
+        frame(mut b,txt[pos..mid],txt[mid+1..end],false)
+        pos=end+1
+    }
+ }
+ let f=Mac.file(zstr("$path.raw"),c"wb")
+ assert f!=0 && Mac.put(b,1,b.len(),f)==b.len() && Mac.shut(f)==0
+ std.sys.Stdio.eprintln("$name ${b.len()}")
+}
+fn meter(pid:i32) needs {Mac,Local,std.sys.Stdio} {
+ // Darwin proc_taskinfo. CPU in absolute ticks, converted by limits.nano.
+ let v=Vec.filled<u32>(24,0)
+ let r=Vec.filled<u64>(40,0)
+ let cnt=Local.stat(pid,4,0,mut v,96)
+ assert cnt==96 && Mac.usage(pid,4,mut r)==0
+ std.sys.Stdio.eprintln("STAT ${r[2]} ${r[3]} ${v[19]} ${v[20]} ${v[21]} ${r[8]} ${r[9]} ${r[30]}")
+}
+@derive(std.Json)
+struct Moment { at:u64,end:u64 }
+fn start() -> u64 needs {Mac,std.sys.Stdio} {
+ std.sys.Stdio.eprintln("READY")
+ let _=receive(0,1)
+ let now=Mac.now(0)/1000
+ std.sys.Stdio.eprintln("BEGIN $now")
+ now
+}
+pub fn main() fails {std.sys.IoError,mqtt.Error,std.json.Bad,std.Malformed} {
+ provide {Mac,Local,std.sys.Host} {
+    let args=std.os.args()
+    let op=args[0].clone()
+    let name=args[1].clone()
+    if op=="prepare" {prepare(name)?;return}
+    if op=="meter" {meter(number(name).to_i32());return}
+    if op=="observe" {
+        let f=Mac.file(zstr(name),c"rb")
+        assert f!=0
+        let marks=std.json.decode<Vec<u64>>(std.sys.Fs.read_text(args[2])?)?
+        let i=0u64
+        std.sys.Stdio.eprintln("READY")
+        while i<marks.len() {
+            assert Mac.seek(f,0,2)==0
+            let len=Mac.tell(f)
+            assert len>=0
+            let when=Mac.now(0)/1000
+            while i<marks.len() && len.to_u64()>=marks[i] {
+                std.sys.Stdio.eprintln("MARK $i $when")
+                i+=1
+            }
+            if i<marks.len() {let _=Mac.sleep(if args[3]=="timed" {100u32} else {500u32})}
+        }
+        let _=Mac.shut(f)
+        return
+    }
+    let b=std.sys.Fs.read(".lab/limit/$name.raw")?
+    if op=="drain" {
+        let fd=server(false)
+        let received=receive(fd,b.len())
+        let end=Mac.now(0)/1000
+        assert received==b
+        std.sys.Stdio.eprintln("DRAIN $end")
+        let _=Mac.close(fd)
+        return
+    }
+    let fd=if op=="direct" { server(true) } else { source(if op=="standalone" {28874} else {28873})? }
+    if name=="timed" {
+        let times=std.json.decode<Vec<Moment>>(std.sys.Fs.read_text(".lab/limit/schedule.json")?)?
+        let begin=start()
+        let pos=0u64
+        for tick in times {
+            let now=Mac.now(0)/1000
+            if begin+tick.at>now {let _=Mac.sleep((begin+tick.at-now).to_u32())}
+            sendBlock(fd,b[pos..tick.end])
+            std.sys.Stdio.eprintln("TX ${Mac.now(0)/1000}")
+            pos=tick.end
+        }
+        assert pos==b.len()
+    } else {
+        let _=start()
+        for _i in 0..number(args[2]) { sendBlock(fd,b) }
+    }
+    let done=Mac.now(0)/1000
+    std.sys.Stdio.eprintln("SENT $done")
+    if op=="direct" {let wait=Vec.filled<u8>(1,0);let _=Mac.read(0,mut wait)}
+    else if op!="standalone" {sendBlock(fd,[224u8,0u8])}
+    let _=Mac.close(fd)
+ }
+}

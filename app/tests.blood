@@ -1,0 +1,140 @@
+namespace sounding
+test "IPv4 bounds and subscription validation" {
+ assert valid(Profile{})
+ assert !valid(Profile{port:"0"})
+ assert !valid(Profile{host:"127.0.1.300"})
+ assert !valid(Profile{subs:["room/#/x"]})
+ assert address(Profile{host:"localhost"})[3]==91
+}
+test "MQTT DUP survives QoS 1 with packet id and payload" {
+ let c=mqtt.Client.new(mqtt.Config{client_id:"check"},.Plaintext,0)?
+ c.receive([32u8,2,0,0],0)?
+ let _=c.next_event()
+ let packet=mqtt.encode(.Publish(mqtt.Publish{topic:"a",payload:[0,255],qos:.AtLeastOnce,id:9,dup:true,retain:true}))?
+ c.receive(packet,1)?
+ let .Some(.Message(m))=c.next_event() else { assert false; return }
+ assert m.dup && m.id==9 && m.retain
+ assert payload(Row{at:1,kind:RX,body:m.payload})=="0x00ff"
+}
+test "capture stops at both bounds before writing" {
+ provide { Mac } {
+    let t=Tape{f:0,size:CAP-19}
+    record(mut t,Row{at:0,kind:UP})
+    assert t.full && t.count==0 && t.skipped==1
+    let a=Tape{f:0,count:MAX_ROWS}
+    record(mut a,Row{at:1,kind:UP})
+    assert a.full && a.size==0
+ }
+}
+test "private broker delivery order, replacement, duplicate, reconnect, clear and topic selection" {
+ let d=Deck{filter:"house/+"}
+ route(mut d,Row{at:0,kind:UP})
+ route(mut d,Row{at:2,kind:TX,topic:"house/light",body:[1],retain:true})
+ route(mut d,Row{at:4,kind:RX,topic:"house/light",body:[2],retain:true})
+ route(mut d,Row{at:5,kind:RX,topic:"house/light",body:[2],dup:true,qos:1})
+ route(mut d,Row{at:5,kind:RX,topic:"other/light",body:[9],retain:true})
+ route(mut d,Row{at:6,kind:DOWN})
+ route(mut d,Row{at:9,kind:UP})
+ assert d.inbox.len()==4 && d.duplicates==1
+ assert d.inbox[0].source==1 && d.inbox[1].source==2 && d.inbox[2].source==3
+ assert d.inbox[3]==Delivery{source:2,at:9,restored:true}
+ route(mut d,Row{at:10,kind:TX,topic:"house/light",retain:true})
+ route(mut d,Row{at:11,kind:DOWN})
+ route(mut d,Row{at:13,kind:UP})
+ assert d.retained.len()==0 && d.sessions==3 && d.redelivered==1 && d.delivered==5
+}
+test "step and accelerated clock match a fixed retained-light oracle including simultaneous events" {
+ provide { Mac,std.sys.Host } {
+    let temp=std.r#test.TempDir.with_prefix("sounding-clock")?
+    let path="${temp.path()}/events"
+    defer temp.close_quiet()
+    let t=openTape(path)
+    assert t.f!=0
+    record(mut t,Row{at:4,kind:UP})
+    record(mut t,Row{at:8,kind:RX,topic:"lamp",body:[0,255],retain:true,qos:1,id:11})
+    record(mut t,Row{at:8,kind:RX,topic:"lamp",body:[0,255],dup:true,qos:1,id:11})
+    record(mut t,Row{at:12,kind:DOWN})
+    record(mut t,Row{at:20,kind:UP})
+    record(mut t,Row{at:24,kind:TX,topic:"lamp",retain:true})
+    flush(mut t)
+    let other=openTape(path)
+    assert other.f==0
+    let _=Mac.shut(t.f)
+    let replay=openTape(path)
+    assert replay.count==6 && !replay.full
+    let d=Deck{speed:4}
+    advance(mut d,mut replay,false,1)
+    assert d.cursor==1 && d.now==4
+    advance(mut d,mut replay,false,1)
+    assert d.cursor==3 && d.now==8 && d.duplicates==1
+    advance(mut d,mut replay,true,0)
+    assert d.cursor==4 && !d.online && d.now==12
+    advance(mut d,mut replay,true,0)
+    assert d.delivered==3 && d.inbox[2]==Delivery{at:20,source:1,restored:true}
+    let .Some(r)=fetch(mut replay,d.inbox[2].source) else { assert false; return }
+    assert r.id==11 && r.body[1]==255 && r.qos==1
+    advance(mut d,mut replay,false,1)
+    assert d.delivered==4 && d.retained.len()==0 && d.now==24
+    let _=Mac.shut(replay.f)
+    std.sys.write_text(path,"broken")?
+    let bad=openTape(path)
+    assert bad.full && bad.count==0
+    let _=Mac.shut(bad.f)
+    
+ }
+}
+test "sparse index crosses checkpoints, wraps the live tail and reopens" {
+ provide { Mac,std.sys.Host } {
+    let tmp=std.r#test.TempDir.with_prefix("sounding-pages")?
+    defer tmp.close_quiet()
+    let path=tmp.join("page.st")?
+    let t=openTape(path)
+    for i in 0..1025u64 {
+        record(mut t,Row{at:i,kind:RX,topic:"sensor/$i",body:Vec.filled<u8>(i%43,(i%256).to_u8())})
+    }
+    flush(mut t)
+    assert t.checkpoints.len()==9 && t.tail.len()==256
+    for i in [0u64,1,127,128,129,768,769,1023,1024,511,385,0] {
+        let .Some(r)=fetch(mut t,i) else {assert false;return}
+        assert r.at==i && r.body.len()==i%43 && r.topic=="sensor/$i"
+    }
+    assert t.page.len()==129
+    record(mut t,Row{at:1025,kind:RX,topic:"after-fetch"})
+    let _=Mac.shut(t.f)
+    let reopened=openTape(path)
+    assert reopened.count==1026 && !reopened.full
+    for i in 0..1026u64 {
+        let .Some(r)=fetch(mut reopened,i) else {assert false;return}
+        assert r.at==i
+    }
+    let _=Mac.shut(reopened.f)
+ }
+}
+test "batch drain preserves FIFO and partial packet across reads" {
+ let c=mqtt.Client.new(mqtt.Config{client_id:"fragment"},.Plaintext,0)?
+ let b=std.bytes.Bytes.new()
+ b.push_bytes([32u8,2,0,0])
+ for n in 0..250u64 {
+    b.push_bytes(mqtt.encode(.Publish(mqtt.Publish{topic:"device",payload:[n.to_u8()]}))?)
+ }
+ c.receive(b.view_of()[0..b.len()-2],1)?
+ let first=c.take_events()
+ assert first.len()==250 && c.take_events().is_empty()
+ for n in 1..250u64 {
+    let .Message(m)=first[n] else {assert false;return}
+    assert m.payload[0].to_u64()==n-1
+ }
+ c.receive(b.view_of()[b.len()-2..b.len()],2)?
+ let .Some(.Message(last))=c.next_event() else {assert false;return}
+ assert last.payload[0]==249 && c.next_event().is_none()
+}
+test "idle arrival bypasses frame gate and bursts stay coalesced" {
+ assert shouldPaint(200,215,10,1)
+ assert shouldPaint(200,215,10,45)
+ assert !shouldPaint(201,216,200,1)
+ assert shouldPaint(203,216,200,1)
+ assert !shouldPaint(203,216,200,45)
+ assert shouldPaint(216,216,200,45)
+ assert !shouldPaint(211,216,200,0)
+ assert shouldPaint(216,216,200,0)
+}

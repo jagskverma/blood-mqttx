@@ -1,0 +1,16 @@
+1798577855: mosquitto version 2.0.22 starting
+1798577855: Config loaded from lab/headless.conf.
+1798577855: Opening ipv4 listen socket on port 28873.
+1798577855: mosquitto version 2.0.22 running
+1798577855: New connection from 127.0.0.1:52898 on port 28873.
+1798577855: New client connected from 127.0.0.1:52898 as witness (p2, c1, k60).
+1798577855: witness 0 plant/#
+1798577855: New connection from 127.0.0.1:52899 on port 28873.
+1798577855: New client connected from 127.0.0.1:52899 as desk (p2, c1, k60).
+1798577855: desk 1 plant/#
+1798577855: New connection from 127.0.0.1:52900 on port 28873.
+1798577855: New client connected from 127.0.0.1:52900 as source (p2, c1, k60).
+1798577859: Client source disconnected.
+1798577859: Client witness disconnected.
+1798577859: Client desk closed its connection.
+1798577859: mosquitto version 2.0.22 terminating

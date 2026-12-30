@@ -1,0 +1,531 @@
+[
+  {
+    "id": "cap-0-batch",
+    "n": 10000,
+    "hashes": {
+      "batch": "7eb04ea5c56b92024b73b633da0b90b5f8667af14964de2982251160a5c7dd9d"
+    }
+  },
+  {
+    "id": "cap-0-blood",
+    "n": 10000,
+    "hashes": {
+      "blood": "afeb17b07452b5fe5a222a03d9d73d1191931698133a01872f69d53cea0a176d"
+    }
+  },
+  {
+    "id": "cap-0-both",
+    "n": 10000,
+    "hashes": {
+      "both": "7eb04ea5c56b92024b73b633da0b90b5f8667af14964de2982251160a5c7dd9d"
+    }
+  },
+  {
+    "id": "cap-0-local",
+    "n": 10000,
+    "hashes": {
+      "local": "7eb04ea5c56b92024b73b633da0b90b5f8667af14964de2982251160a5c7dd9d"
+    }
+  },
+  {
+    "id": "cap-0-rebuilt",
+    "n": 10000,
+    "hashes": {
+      "rebuilt": "7eb04ea5c56b92024b73b633da0b90b5f8667af14964de2982251160a5c7dd9d"
+    }
+  },
+  {
+    "id": "cap-0-rust",
+    "n": 10000,
+    "hashes": {
+      "rust": "7eb04ea5c56b92024b73b633da0b90b5f8667af14964de2982251160a5c7dd9d"
+    }
+  },
+  {
+    "id": "cap-0-single",
+    "n": 10000,
+    "hashes": {
+      "single": "afeb17b07452b5fe5a222a03d9d73d1191931698133a01872f69d53cea0a176d"
+    }
+  },
+  {
+    "id": "cap-0-stable",
+    "n": 10000,
+    "hashes": {
+      "stable": "afeb17b07452b5fe5a222a03d9d73d1191931698133a01872f69d53cea0a176d"
+    }
+  },
+  {
+    "id": "cap-0-trace",
+    "n": 10000,
+    "hashes": {
+      "trace": "44b508ca9ad4a7926bdb351075283e5ab723af5314c4dce5b5f73dd7a4571e71"
+    }
+  },
+  {
+    "id": "cap-1-batch",
+    "n": 1000000,
+    "hashes": {
+      "batch": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "cap-1-both",
+    "n": 1000000,
+    "hashes": {
+      "both": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "cap-1-generator",
+    "n": 1000000,
+    "hashes": {}
+  },
+  {
+    "id": "cap-1-json",
+    "n": 1000000,
+    "hashes": {
+      "blood": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "cap-1-local",
+    "n": 1000000,
+    "hashes": {
+      "local": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "cap-1-long",
+    "n": 5000000,
+    "hashes": {
+      "blood": "58fcd2c2e6c442ca01374934a2ab883fb8ec85ca6519a56ccd64589a7a529da7"
+    }
+  },
+  {
+    "id": "cap-1-original",
+    "n": 1000000,
+    "hashes": {
+      "blood": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "cap-1-originalw",
+    "n": 1000000,
+    "hashes": {
+      "witness": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8",
+      "blood": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "cap-1-prebuilt",
+    "n": 1000000,
+    "hashes": {
+      "blood": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "cap-1-prebuiltw",
+    "n": 1000000,
+    "hashes": {
+      "witness": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8",
+      "blood": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "cap-1-raw",
+    "n": 1000000,
+    "hashes": {}
+  },
+  {
+    "id": "cap-1-rebuilt",
+    "n": 1000000,
+    "hashes": {
+      "rebuilt": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "cap-1-rust",
+    "n": 1000000,
+    "hashes": {
+      "rust": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "cap-1-single",
+    "n": 1000000,
+    "hashes": {
+      "single": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "cap-1-trace",
+    "n": 1000000,
+    "hashes": {
+      "trace": "8a36a483bdd158978ccdc368980743f777ca8f59a3be54b89e6c269b7cddaeb1"
+    }
+  },
+  {
+    "id": "cap-1-trambatch",
+    "n": 77428,
+    "hashes": {
+      "batch": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "cap-1-tramblood",
+    "n": 77428,
+    "hashes": {
+      "blood": "9ed0da4ef8f42726034cb57d02ca53d953662a6c9c85deedc3ae0faf60f3a9d8"
+    }
+  },
+  {
+    "id": "cap-1-tramdirect",
+    "n": 77428,
+    "hashes": {
+      "blood": "9ed0da4ef8f42726034cb57d02ca53d953662a6c9c85deedc3ae0faf60f3a9d8"
+    }
+  },
+  {
+    "id": "cap-1-tramnode",
+    "n": 77428,
+    "hashes": {
+      "stable": "9ed0da4ef8f42726034cb57d02ca53d953662a6c9c85deedc3ae0faf60f3a9d8"
+    }
+  },
+  {
+    "id": "cap-1-tramrust",
+    "n": 77428,
+    "hashes": {
+      "rust": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "cap-1-tramtape",
+    "n": 77428,
+    "hashes": {
+      "trace": "b662356744c8a92eb4efad510e17c1cf473c77bbb46e744c36034186c98842fb"
+    }
+  },
+  {
+    "id": "cap-1-tramtrace",
+    "n": 77428,
+    "hashes": {
+      "trace": "4ecab7062412f085a97243bd904786da229801359ee1160cfab81102aaeebaf6"
+    }
+  },
+  {
+    "id": "cap-2-batch",
+    "n": 1000000,
+    "hashes": {
+      "batch": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "cap-2-both",
+    "n": 1000000,
+    "hashes": {
+      "both": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "cap-2-generator",
+    "n": 1000000,
+    "hashes": {}
+  },
+  {
+    "id": "cap-2-json",
+    "n": 1000000,
+    "hashes": {
+      "blood": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "cap-2-local",
+    "n": 1000000,
+    "hashes": {
+      "local": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "cap-2-long",
+    "n": 5000000,
+    "hashes": {
+      "blood": "58fcd2c2e6c442ca01374934a2ab883fb8ec85ca6519a56ccd64589a7a529da7"
+    }
+  },
+  {
+    "id": "cap-2-original",
+    "n": 1000000,
+    "hashes": {
+      "blood": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "cap-2-originalw",
+    "n": 1000000,
+    "hashes": {
+      "witness": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8",
+      "blood": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "cap-2-prebuilt",
+    "n": 1000000,
+    "hashes": {
+      "blood": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "cap-2-prebuiltw",
+    "n": 1000000,
+    "hashes": {
+      "witness": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8",
+      "blood": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "cap-2-raw",
+    "n": 1000000,
+    "hashes": {}
+  },
+  {
+    "id": "cap-2-rebuilt",
+    "n": 1000000,
+    "hashes": {
+      "rebuilt": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "cap-2-rust",
+    "n": 1000000,
+    "hashes": {
+      "rust": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "cap-2-single",
+    "n": 1000000,
+    "hashes": {
+      "single": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "cap-2-trace",
+    "n": 1000000,
+    "hashes": {
+      "trace": "da848f1c029f7ae0463e4272ec0ab8f85d7459e68f6dfc859d70929aaa4c1cd2"
+    }
+  },
+  {
+    "id": "cap-2-trambatch",
+    "n": 77428,
+    "hashes": {
+      "batch": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "cap-2-tramblood",
+    "n": 77428,
+    "hashes": {
+      "blood": "9ed0da4ef8f42726034cb57d02ca53d953662a6c9c85deedc3ae0faf60f3a9d8"
+    }
+  },
+  {
+    "id": "cap-2-tramdirect",
+    "n": 77428,
+    "hashes": {
+      "blood": "9ed0da4ef8f42726034cb57d02ca53d953662a6c9c85deedc3ae0faf60f3a9d8"
+    }
+  },
+  {
+    "id": "cap-2-tramnode",
+    "n": 77428,
+    "hashes": {
+      "stable": "9ed0da4ef8f42726034cb57d02ca53d953662a6c9c85deedc3ae0faf60f3a9d8"
+    }
+  },
+  {
+    "id": "cap-2-tramrust",
+    "n": 77428,
+    "hashes": {
+      "rust": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "cap-2-tramtape",
+    "n": 77428,
+    "hashes": {
+      "trace": "0a72bc069666bd62fb7115de9b7869219c8427856dfa31f434bf1fc236562a18"
+    }
+  },
+  {
+    "id": "cap-2-tramtrace",
+    "n": 77428,
+    "hashes": {
+      "trace": "85413899746fa4d84076b9373e09d833f827810b9700bf2a511ad61ab28b0ded"
+    }
+  },
+  {
+    "id": "cap-3-batch",
+    "n": 1000000,
+    "hashes": {
+      "batch": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "cap-3-both",
+    "n": 1000000,
+    "hashes": {
+      "both": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "cap-3-generator",
+    "n": 1000000,
+    "hashes": {}
+  },
+  {
+    "id": "cap-3-json",
+    "n": 1000000,
+    "hashes": {
+      "blood": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "cap-3-local",
+    "n": 1000000,
+    "hashes": {
+      "local": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "cap-3-long",
+    "n": 5000000,
+    "hashes": {
+      "blood": "58fcd2c2e6c442ca01374934a2ab883fb8ec85ca6519a56ccd64589a7a529da7"
+    }
+  },
+  {
+    "id": "cap-3-original",
+    "n": 1000000,
+    "hashes": {
+      "blood": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "cap-3-originalw",
+    "n": 1000000,
+    "hashes": {
+      "witness": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8",
+      "blood": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "cap-3-prebuilt",
+    "n": 1000000,
+    "hashes": {
+      "blood": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "cap-3-prebuiltw",
+    "n": 1000000,
+    "hashes": {
+      "witness": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8",
+      "blood": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "cap-3-raw",
+    "n": 1000000,
+    "hashes": {}
+  },
+  {
+    "id": "cap-3-rebuilt",
+    "n": 1000000,
+    "hashes": {
+      "rebuilt": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "cap-3-rust",
+    "n": 1000000,
+    "hashes": {
+      "rust": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "cap-3-single",
+    "n": 1000000,
+    "hashes": {
+      "single": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "cap-3-trace",
+    "n": 1000000,
+    "hashes": {
+      "trace": "bed3e973ba705540d1f1933d670c687c316b9db5865e492af480c3c2e303c118"
+    }
+  },
+  {
+    "id": "cap-3-trambatch",
+    "n": 77428,
+    "hashes": {
+      "batch": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "cap-3-tramblood",
+    "n": 77428,
+    "hashes": {
+      "blood": "9ed0da4ef8f42726034cb57d02ca53d953662a6c9c85deedc3ae0faf60f3a9d8"
+    }
+  },
+  {
+    "id": "cap-3-tramdirect",
+    "n": 77428,
+    "hashes": {
+      "blood": "9ed0da4ef8f42726034cb57d02ca53d953662a6c9c85deedc3ae0faf60f3a9d8"
+    }
+  },
+  {
+    "id": "cap-3-tramnode",
+    "n": 77428,
+    "hashes": {
+      "stable": "9ed0da4ef8f42726034cb57d02ca53d953662a6c9c85deedc3ae0faf60f3a9d8"
+    }
+  },
+  {
+    "id": "cap-3-tramrust",
+    "n": 77428,
+    "hashes": {
+      "rust": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "cap-3-tramtape",
+    "n": 77428,
+    "hashes": {
+      "trace": "1e613aadb1b47eac7d784f05b17c03b0fdebfa255ba39cce119ae6b7555f8c83"
+    }
+  },
+  {
+    "id": "cap-3-tramtrace",
+    "n": 77428,
+    "hashes": {
+      "trace": "084c0fd164d36a5b582fb109bc8f90e2c0e697ad59850f139244635415255240"
+    }
+  },
+  {
+    "id": "cap-4-native",
+    "n": 40,
+    "hashes": {
+      "witness": "d8aa1035a7c3d1eddd5519e5e5a7a3b55aaf12b43de4cb7615699c417047f140",
+      "stable": "e149d74a87eab63e9a415fc7f23cd290fb3aee5e17e70df3104bebd4934820a4",
+      "rust": "518a868e41931fbb533f4b4bb6dcaba6954482178e294b4b4132035fc9ae8408",
+      "blood": "e149d74a87eab63e9a415fc7f23cd290fb3aee5e17e70df3104bebd4934820a4"
+    }
+  }
+]

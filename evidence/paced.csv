@@ -1,0 +1,3 @@
+trial,start_ms,idle_KiB,steady_KiB,peak_KiB,main_KiB,helpers_KiB,broker_peak_KiB,installed_B,growth_B,store_B,display_p50_ms,display_p95_ms,filter_p50_ms,filter_p95_ms,lag_p50_ms,lag_p95_ms,active_rows,active_ms,rows_per_s,idle_phys_KiB,steady_phys_KiB,peak_phys_KiB,root_max_phys_KiB,store_ms,store_rows_per_s
+paced-1-x,1063,678864,989664,989792,200528,789264,10336,362510557,311460143,304156672,3,4,42,50,534,1010,999992,84990,11765.995999529356,568803,813827,897843,119825,0,0.0
+paced-1-s,165,96464,112976,114256,114256,0,10400,437189,38889334,38889366,2,2,9,18,36,61,999992,83562,11967.066369881046,25680,36224,48144,48336,0,0.0

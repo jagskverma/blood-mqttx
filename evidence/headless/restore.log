@@ -1,0 +1,6 @@
+patching file 'app/headbench.blood'
+patching file 'app/headreport.blood'
+patching file 'app/live.blood'
+patching file 'app/main.blood'
+patching file 'app/observe.blood'
+patching file build.sh

@@ -1,0 +1,41 @@
+--- headless/sub.blood
++++ headless/sub.blood
+@@ -17,28 +17,6 @@
+  }
+  b.truncate(at-1)
+ }
+-// Many payloads are already JSON. Escape frequent quotes and backslashes
+-// in one pass, leaving control characters to the standard JSON encoder.
+-fn payloadText(mut b:std.bytes.Bytes,body:[u8]) {
+- if !std.bytes.is_valid_utf8(body) {b.push_str("null");return}
+- if body.len()<32 {std.json.push_str_bytes(mut b,body);return}
+- let start=b.len()
+- let done=false
+- let _=b.write_spare(2+2*body.len(),{mut w =>
+-    w.push(34)
+-    for ch in body {
+-        if ch<32 {return}
+-        if ch==34 || ch==92 { w.push(92) }
+-        w.push(ch)
+-    }
+-    w.push(34)
+-    done=true
+- })
+- if !done {
+-    b.truncate(start)
+-    std.json.push_str_bytes(mut b,body)
+- }
+-}
+ // Append directly to the output block. The stable CLI emits each topic
+ // twice. Keep the escaped bytes and reuse them for the second copy.
+ fn jsonPacket(mut b:std.bytes.Bytes,r:Row) {
+@@ -48,7 +26,8 @@
+  std.json.push_str(mut b,r.topic)
+  let width=b.len()-first
+  b.push_str(",\n  \"payload\": ")
+- payloadText(mut b,r.body)
++ if std.bytes.is_valid_utf8(r.body) {std.json.push_str_bytes(mut b,r.body)}
++ else {b.push_str("null")}
+  b.push_str(",\n  \"packet\": {\n    \"cmd\": \"publish\",\n    \"retain\": ")
+  b.push_str(if r.retain {"true"} else {"false"})
+  b.push_str(",\n    \"qos\": ")

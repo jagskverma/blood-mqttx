@@ -1,0 +1,128 @@
+namespace sounding
+// Each decimal octet uses a newline, eight spaces, 1–3 digits and a
+// separator. Fill the indentation once. Trim the last comma and spare tail.
+fn octets(mut b:std.bytes.Bytes,body:[u8]) {
+ if body.len()==0 {return}
+ let at=b.len()
+ b.resize(at+13*body.len(),32)
+ for byte in body {
+    b.set(at,10)
+    at+=9
+    let x=byte.to_u64()
+    if x>=100 { b.set(at,(48+x/100).to_u8()); at+=1 }
+    if x>=10 { b.set(at,(48+x/10%10).to_u8()); at+=1 }
+    b.set(at,(48+x%10).to_u8())
+    b.set(at+1,44)
+    at+=2
+ }
+ b.truncate(at-1)
+}
+// Many payloads are already JSON. Escape frequent quotes and backslashes
+// in one pass, leaving control characters to the standard JSON encoder.
+fn payloadText(mut b:std.bytes.Bytes,body:[u8]) {
+ if !std.bytes.is_valid_utf8(body) {b.push_str("null");return}
+ if body.len()<32 {std.json.push_str_bytes(mut b,body);return}
+ let start=b.len()
+ let done=false
+ let _=b.write_spare(2+2*body.len(),{mut w =>
+    w.push(34)
+    for ch in body {
+        if ch<32 {return}
+        if ch==34 || ch==92 { w.push(92) }
+        w.push(ch)
+    }
+    w.push(34)
+    done=true
+ })
+ if !done {
+    b.truncate(start)
+    std.json.push_str_bytes(mut b,body)
+ }
+}
+// Append directly to the output block. The stable CLI emits each topic
+// twice. Keep the escaped bytes and reuse them for the second copy.
+fn jsonPacket(mut b:std.bytes.Bytes,r:Row) {
+ let size=2+r.topic.len()+r.body.len()+if r.qos>0 {2u64} else {0u64}
+ b.push_str("{\n  \"topic\": ")
+ let first=b.len()
+ std.json.push_str(mut b,r.topic)
+ let width=b.len()-first
+ b.push_str(",\n  \"payload\": ")
+ payloadText(mut b,r.body)
+ b.push_str(",\n  \"packet\": {\n    \"cmd\": \"publish\",\n    \"retain\": ")
+ b.push_str(if r.retain {"true"} else {"false"})
+ b.push_str(",\n    \"qos\": ")
+ b.push_u64(r.qos)
+ b.push_str(",\n    \"dup\": ")
+ b.push_str(if r.dup {"true"} else {"false"})
+ b.push_str(",\n    \"length\": ")
+ b.push_u64(size)
+ b.push_str(",\n    \"topic\": ")
+ let second=b.len()
+ b.resize(second+width,0)
+ b.copy_within(second,first,width)
+ if r.qos>0 {
+    b.push_str(",\n    \"messageId\": ")
+    b.push_u64(r.id)
+ }
+ b.push_str(",\n    \"payload\": {\n      \"type\": \"Buffer\",\n      \"data\": [")
+ octets(mut b,r.body)
+ if !r.body.is_empty() { b.push_str("\n      ") }
+ b.push_str("]\n    }\n  }\n}\n")
+}
+fn emit(mut t:Tape) needs { Mac } {
+ if t.f!=0 { flush(mut t); return }
+ let i=0u64
+ while i<t.scratch.len() {
+    let n=Mac.write(1,t.scratch.view_of()[i..t.scratch.len()])
+    if n<=0 { t.full=true; return }
+    i+=n.to_u64()
+ }
+ t.scratch.clear()
+}
+fn acceptRow(mut t:Tape,r:Row) needs { Mac } {
+ if t.f!=0 { record(mut t,r); return }
+ if r.kind!=RX || t.full {return}
+ jsonPacket(mut t.scratch,r)
+ if t.scratch.len()>=65536 { emit(mut t) }
+}
+fn subscribe(args:Vec<str>) needs { Mac,std.os.Libc,std.sys.Stdio } fails { mqtt.Error } {
+ if args.len()<3 || args.len()>7 {
+    std.sys.Stdio.eprintln("Usage: sounding-sub HOST PORT FILTER [QOS [CLIENT_ID [--trace FILE]]]")
+    if args.len()==1 && args[0]=="--help" {return}
+    fail mqtt.Error.new(.InvalidConfig,"Expected host, port and subscription filter")
+ }
+ let p=Profile{host:args[0].clone(),port:args[1].clone(),subs:[args[2].clone()],client:"sounding-sub",level:0}
+ if args.len()>=4 {p.level=std.num.parse_u64(args[3]) ?? 3}
+ if args.len()>=5 {p.client=args[4].clone()}
+ if !valid(p) || args.len()==6 || (args.len()==7 && args[5]!="--trace") {fail mqtt.Error.new(.InvalidConfig,"Check IPv4 host, port, topic filter, QoS and client ID")}
+ let w=client(p)?
+ let t=if args.len()==7 { openTape(args[6]) } else { Tape{f:0,start:ms()} }
+ if t.full {fail mqtt.Error.new(.Misuse,"Cannot lock or read trace")}
+ defer {if t.f!=0 { let _=Mac.shut(t.f) }}
+ let l=Live{p,wire:w,buf:Vec.filled<u8>(16384,0),wanted:true,elapsed:t.end}
+ let prev=""
+ loop {
+    let busy=match try pump(mut l,mut t) {
+        .Ok(x)=>x,
+        .Err(e)=>{dropLink(mut l,mut t,e.detail);false}
+    }
+    emit(mut t)
+    if t.full {fail mqtt.Error.new(.Misuse,"Output blocked or trace full")}
+    if prev!=l.status {std.sys.Stdio.eprintln(l.status);prev=l.status.clone()}
+    if l.status=="Subscription denied" || !l.wanted {fail mqtt.Error.new(.Refused,l.status)}
+    if !busy {
+        if l.fd<0 { let _=Mac.sleep(10000) }
+        else {
+            let out=l.wire.has_output() || l.sent<l.unsent.len()
+            let watch=Poll{fd:l.fd,events:if out {5} else {1},ready:0}
+            let _=Mac.poll(mut watch,1,50)
+        }
+    }
+ }
+}
+pub fn main() fails { mqtt.Error } {
+ provide { Mac,std.os.Libc,std.sys.Host } {
+    if (try subscribe(std.os.args())) is .Err(e) { std.sys.Stdio.eprintln("$e"); fail e }
+ }
+}

@@ -1,0 +1,93 @@
+ 0:50  up 8 days,  7:52, 1 user, load averages: 3.42 4.49 5.04
+hot-x 1000 102 true Topic: plant/blueQoS: 0
+
+P0-1000
+hot-x 10000 772 true Topic: plant/blueQoS: 0
+
+P0-10000
+hot-s 1000 140 true       0     plant/blue                     P0-1000
+hot-s 10000 812 true      0     plant/blue                     P0-10000
+trial tuned-1-x
+tuned-1-x 1000 99 true Topic: plant/blueQoS: 0
+
+P0-1000
+tuned-1-x 10000 767 true Topic: plant/blueQoS: 0
+
+P0-10000
+trial tuned-1-s
+tuned-1-s 1000 142 true       0     plant/blue                     P0-1000
+tuned-1-s 10000 813 true      0     plant/blue                     P0-10000
+trial tuned-2-s
+tuned-2-s 1000 142 true       0     plant/blue                     P0-1000
+tuned-2-s 10000 810 true      0     plant/blue                     P0-10000
+trial tuned-2-x
+tuned-2-x 1000 147 true Topic: plant/blueQoS: 0
+
+P0-1000
+tuned-2-x 10000 773 true Topic: plant/blueQoS: 0
+
+P0-10000
+trial tuned-3-x
+tuned-3-x 1000 97 true Topic: plant/blueQoS: 0
+
+P0-1000
+tuned-3-x 10000 767 true Topic: plant/blueQoS: 0
+
+P0-10000
+trial tuned-3-s
+tuned-3-s 1000 89 true       0     plant/blue                     P0-1000
+tuned-3-s 10000 812 true      0     plant/blue                     P0-10000
+trial isolated-1-x
+isolated-1-x 10000 1637 true Topic: plant/blueQoS: 0
+
+P0-10000
+trial isolated-1-s
+isolated-1-s 10000 891 true      0     plant/blue                     P0-10000
+trial isolated-2-s
+isolated-2-s 10000 896 true      0     plant/blue                     P0-10000
+trial isolated-2-x
+isolated-2-x 10000 1723 true Topic: plant/blueQoS: 0
+
+P0-10000
+trial isolated-3-x
+isolated-3-x 10000 1681 true Topic: plant/blueQoS: 0
+
+P0-10000
+trial isolated-3-s
+isolated-3-s 10000 889 true      0     plant/blue                     P0-10000
+trial paced-1-x
+paced-1-x 1000 145 true Topic: plant/blueQoS: 0
+
+P0-1000
+paced-1-x 10000 812 true Topic: plant/blueQoS: 0
+
+P0-10000
+paced-1-x 100000 8032 true Topic: plant/blueQoS: 0
+
+P0-100000
+paced-1-x 1000000 76001 true Topic: plant/blueQoS: 0
+
+P0-1000000
+trial paced-1-s
+paced-1-s 1000 138 true       0     plant/blue                     P0-1000
+paced-1-s 10000 810 true      0     plant/blue                     P0-10000
+paced-1-s 100000 7557 true     0     plant/blue                     P0-100000
+paced-1-s 1000000 75057 true    0     plant/blue                     P0-1000000
+trial uncapped-1-x
+uncapped-1-x 1000000 8331 true Topic: plant/blueQoS: 0
+
+P0-1000000
+trial uncapped-1-s
+uncapped-1-s 1000000 4284 true    0     plant/blue                     P0-1000000
+trial uncapped-2-s
+uncapped-2-s 1000000 3654 true    0     plant/blue                     P0-1000000
+trial uncapped-2-x
+uncapped-2-x 1000000 8346 true Topic: plant/blueQoS: 0
+
+P0-1000000
+trial uncapped-3-x
+uncapped-3-x 1000000 8201 true Topic: plant/blueQoS: 0
+
+P0-1000000
+trial uncapped-3-s
+uncapped-3-s 1000000 4067 true    0     plant/blue                     P0-1000000

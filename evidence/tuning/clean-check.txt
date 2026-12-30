@@ -1,0 +1,8 @@
+Sounding.app/Contents/MacOS/Sounding: OK
+.lab/stream: OK
+.lab/sampler: OK
+.lab/bench: OK
+.lab/verify: OK
+.lab/report: OK
+.lab/compare: OK
+.lab/pooled: OK

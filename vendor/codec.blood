@@ -1,0 +1,332 @@
+/// Encoding and strict decoding of MQTT 3.1.1 packets (OASIS standard, 2014).
+namespace mqtt
+
+/// How large a packet the decoder accepts. Checked from the header, before the body arrives.
+@derive(Copy)
+pub struct Limits {
+    /// Largest whole packet in bytes, header included. MQTT allows 256 MiB.
+    pub max_packet: u64 = 1048576
+}
+
+/// Largest value the four-byte Remaining Length can carry.
+pub const MAX_REMAINING: u64 = 268435455
+
+/// The bytes of `p` on the wire. Fails on anything the decoder would refuse, so a peer never
+/// receives a packet this library would not accept itself.
+pub fn encode(p: Packet) -> Vec<u8> fails { mqtt.Error } {
+    let body = std.bytes.Bytes.new()
+    let first: u64 = match p {
+        Packet.Connect(c) => { encode_connect(mut body, c)?; 16 }
+        Packet.ConnAck { session_present, code } => {
+            if code > 5 { fail mqtt.Error.new(.Malformed, "CONNACK code over 5") }
+            if session_present && code != 0 { fail mqtt.Error.new(.Malformed, "session present on a refusal") }
+            body.push_byte(if session_present { 1u8 } else { 0u8 })
+            body.push_byte(code.to_u8())
+            32
+        }
+        Packet.Publish(m) => {
+            check_topic(m.topic)?
+            push_str(mut body, m.topic)?
+            if m.qos == .AtMostOnce {
+                if m.id != 0 { fail mqtt.Error.new(.Malformed, "packet id on QoS 0") }
+                if m.dup { fail mqtt.Error.new(.Malformed, "DUP on QoS 0") }
+            } else {
+                push_id(mut body, m.id)?
+            }
+            body.push_bytes(m.payload)
+            let flags = (if m.dup { 8u64 } else { 0u64 }) + m.qos.level() * 2 + (if m.retain { 1u64 } else { 0u64 })
+            48 + flags
+        }
+        Packet.PubAck { id } => { push_id(mut body, id)?; 64 }
+        Packet.PubRec { id } => { push_id(mut body, id)?; 80 }
+        Packet.PubRel { id } => { push_id(mut body, id)?; 98 }
+        Packet.PubComp { id } => { push_id(mut body, id)?; 112 }
+        Packet.Subscribe { id, subs } => {
+            push_id(mut body, id)?
+            if subs.len() == 0 { fail mqtt.Error.new(.Malformed, "SUBSCRIBE without filters") }
+            for s in subs {
+                check_filter(s.filter)?
+                push_str(mut body, s.filter)?
+                body.push_byte(s.qos.level().to_u8())
+            }
+            130
+        }
+        Packet.SubAck { id, granted } => {
+            push_id(mut body, id)?
+            if granted.len() == 0 { fail mqtt.Error.new(.Malformed, "SUBACK without codes") }
+            for g in granted {
+                match g {
+                    .Some(q) => body.push_byte(q.level().to_u8()),
+                    .None => body.push_byte(128u8),
+                }
+            }
+            144
+        }
+        Packet.Unsubscribe { id, filters } => {
+            push_id(mut body, id)?
+            if filters.len() == 0 { fail mqtt.Error.new(.Malformed, "UNSUBSCRIBE without filters") }
+            for f in filters {
+                check_filter(f)?
+                push_str(mut body, f)?
+            }
+            162
+        }
+        Packet.UnsubAck { id } => { push_id(mut body, id)?; 176 }
+        Packet.PingReq => 192,
+        Packet.PingResp => 208,
+        Packet.Disconnect => 224,
+    }
+    let n = body.len()
+    if n > MAX_REMAINING { fail mqtt.Error.new(.TooLarge, "packet over 256 MiB") }
+    let out = std.bytes.Bytes.with_capacity(n + 5)
+    out.push_byte(first.to_u8())
+    push_remaining(mut out, n)
+    out.push_bytes(body.view_of())
+    out.into_vec()
+}
+
+priv fn encode_connect(mut body: std.bytes.Bytes, c: Connect) fails { mqtt.Error } {
+    check_text(c.client_id)?
+    if c.client_id.is_empty() && !c.clean_session { fail mqtt.Error.new(.InvalidConfig, "empty client id needs a clean session") }
+    if c.keep_alive > 65535 { fail mqtt.Error.new(.InvalidConfig, "keep-alive over 65535 s") }
+    if c.password.is_some() && c.username.is_none() { fail mqtt.Error.new(.InvalidConfig, "MQTT 3.1.1 sends a password only with a user name") }
+    push_str(mut body, "MQTT")?
+    body.push_byte(4u8)
+    let flags = 0u64
+    if c.clean_session { flags = flags + 2 }
+    if c.will is .Some(w) {
+        flags = flags + 4 + w.qos.level() * 8
+        if w.retain { flags = flags + 32 }
+    }
+    if c.password.is_some() { flags = flags + 64 }
+    if c.username.is_some() { flags = flags + 128 }
+    body.push_byte(flags.to_u8())
+    push_u16(mut body, c.keep_alive)
+    push_str(mut body, c.client_id)?
+    if c.will is .Some(w) {
+        check_topic(w.topic)?
+        push_str(mut body, w.topic)?
+        push_bin(mut body, w.payload)?
+    }
+    if c.username is .Some(u) { push_str(mut body, u)? }
+    if c.password is .Some(pw) { push_bin(mut body, pw)? }
+}
+
+priv fn push_u16(mut out: std.bytes.Bytes, v: u64) {
+    out.push_byte(((v / 256) % 256).to_u8())
+    out.push_byte((v % 256).to_u8())
+}
+
+priv fn push_id(mut out: std.bytes.Bytes, id: u64) fails { mqtt.Error } {
+    if id == 0 || id > 65535 { fail mqtt.Error.new(.Malformed, "packet id must be 1..65535") }
+    push_u16(mut out, id)
+}
+
+priv fn push_str(mut out: std.bytes.Bytes, s: str) fails { mqtt.Error } {
+    check_text(s)?
+    push_u16(mut out, s.len())
+    out.push_str(s)
+}
+
+priv fn push_bin(mut out: std.bytes.Bytes, data: [u8]) fails { mqtt.Error } {
+    if data.len() > 65535 { fail mqtt.Error.new(.TooLarge, "binary field over 65535 bytes") }
+    push_u16(mut out, data.len())
+    out.push_bytes(data)
+}
+
+priv fn push_remaining(mut out: std.bytes.Bytes, n: u64) {
+    let left = n
+    loop {
+        let digit = left % 128
+        left = left / 128
+        if left > 0 {
+            out.push_byte((digit + 128).to_u8())
+        } else {
+            out.push_byte(digit.to_u8())
+            break
+        }
+    }
+}
+
+/// The first complete packet in `buf` and the bytes it used, or `.None` when more bytes are
+/// needed. Refuses, rather than guesses at: reserved flags, non-minimal lengths, unknown codes,
+/// zero packet ids, invalid UTF-8, wildcards in topic names, and bytes left over in a packet.
+/// A packet over `limits.max_packet` fails as soon as its header is in.
+pub fn decode(buf: [u8], limits: Limits) -> Option<(Packet, u64)> fails { mqtt.Error } {
+    let n = buf.len()
+    if n < 2 { return Option<(Packet, u64)>.None }
+    let rl = 0u64
+    let mul = 1u64
+    let i = 1u64
+    loop {
+        if i >= n { return Option<(Packet, u64)>.None }
+        let b = buf[i].to_u64()
+        rl = rl + (b % 128) * mul
+        i = i + 1
+        if b < 128 {
+            if b == 0 && i > 2 { fail mqtt.Error.new(.Malformed, "non-minimal remaining length") }
+            break
+        }
+        if i == 5 { fail mqtt.Error.new(.Malformed, "remaining length over four bytes") }
+        mul = mul * 128
+    }
+    let total = i + rl
+    if total > limits.max_packet { fail mqtt.Error.new(.TooLarge, "packet larger than the limit") }
+    if n < total { return Option<(Packet, u64)>.None }
+    let first = buf[0].to_u64()
+    let p = decode_body(first / 16, first % 16, buf, i, total)?
+    .Some((p, total))
+}
+
+priv fn decode_body(kind: u64, flags: u64, buf: [u8], start: u64, end: u64) -> Packet fails { mqtt.Error } {
+    let want_flags = if kind == 6 || kind == 8 || kind == 10 { 2u64 } else { 0u64 }
+    if kind != 3 && flags != want_flags { fail mqtt.Error.new(.Malformed, "reserved header flags") }
+    let pos = start
+    let p: Packet = match kind {
+        1 => Packet.Connect(decode_connect(buf, mut pos, end)?),
+        2 => {
+            if end - pos != 2 { fail mqtt.Error.new(.Malformed, "CONNACK length") }
+            let ack = buf[pos].to_u64()
+            let code = buf[pos + 1].to_u64()
+            pos = end
+            if ack > 1 { fail mqtt.Error.new(.Malformed, "CONNACK reserved flags") }
+            if code > 5 { fail mqtt.Error.new(.Malformed, "unknown CONNACK code") }
+            if ack == 1 && code != 0 { fail mqtt.Error.new(.Malformed, "session present on a refusal") }
+            Packet.ConnAck { session_present: ack == 1, code }
+        }
+        3 => {
+            let q = (flags / 2) % 4
+            let qos = QoS.from_level(q) ?? fail mqtt.Error.new(.Malformed, "QoS 3")
+            let dup = flags >= 8
+            if qos == .AtMostOnce && dup { fail mqtt.Error.new(.Malformed, "DUP on QoS 0") }
+            let topic = read_str(buf, mut pos, end)?
+            check_topic(topic)?
+            let id = if qos == .AtMostOnce { 0u64 } else { read_id(buf, mut pos, end)? }
+            let payload: Vec<u8> = buf[pos..end].to_vec()
+            pos = end
+            Packet.Publish(Publish { topic, payload, qos, retain: flags % 2 == 1, dup, id })
+        }
+        4 => Packet.PubAck { id: read_only_id(buf, mut pos, end)? },
+        5 => Packet.PubRec { id: read_only_id(buf, mut pos, end)? },
+        6 => Packet.PubRel { id: read_only_id(buf, mut pos, end)? },
+        7 => Packet.PubComp { id: read_only_id(buf, mut pos, end)? },
+        8 => {
+            let id = read_id(buf, mut pos, end)?
+            let subs: Vec<Subscription> = []
+            while pos < end {
+                let filter = read_str(buf, mut pos, end)?
+                check_filter(filter)?
+                if pos >= end { fail mqtt.Error.new(.Malformed, "SUBSCRIBE filter without QoS") }
+                let qb = buf[pos].to_u64()
+                pos = pos + 1
+                let qos = QoS.from_level(qb) ?? fail mqtt.Error.new(.Malformed, "bad requested QoS")
+                subs.push(Subscription { filter, qos })
+            }
+            if subs.len() == 0 { fail mqtt.Error.new(.Malformed, "SUBSCRIBE without filters") }
+            Packet.Subscribe { id, subs }
+        }
+        9 => {
+            let id = read_id(buf, mut pos, end)?
+            let granted: Vec<Option<QoS>> = []
+            while pos < end {
+                let c = buf[pos].to_u64()
+                pos = pos + 1
+                if c == 128 {
+                    granted.push(Option<QoS>.None)
+                } else {
+                    let q = QoS.from_level(c) ?? fail mqtt.Error.new(.Malformed, "unknown SUBACK code")
+                    granted.push(.Some(q))
+                }
+            }
+            if granted.len() == 0 { fail mqtt.Error.new(.Malformed, "SUBACK without codes") }
+            Packet.SubAck { id, granted }
+        }
+        10 => {
+            let id = read_id(buf, mut pos, end)?
+            let filters: Vec<str> = []
+            while pos < end {
+                let f = read_str(buf, mut pos, end)?
+                check_filter(f)?
+                filters.push(f)
+            }
+            if filters.len() == 0 { fail mqtt.Error.new(.Malformed, "UNSUBSCRIBE without filters") }
+            Packet.Unsubscribe { id, filters }
+        }
+        11 => Packet.UnsubAck { id: read_only_id(buf, mut pos, end)? },
+        12 => Packet.PingReq,
+        13 => Packet.PingResp,
+        14 => Packet.Disconnect,
+        _ => fail mqtt.Error.new(.Malformed, "reserved packet type"),
+    }
+    if pos != end { fail mqtt.Error.new(.Malformed, "bytes left over in packet") }
+    p
+}
+
+priv fn decode_connect(buf: [u8], mut pos: u64, end: u64) -> Connect fails { mqtt.Error } {
+    let name = read_str(buf, mut pos, end)?
+    if name != "MQTT" { fail mqtt.Error.new(.Malformed, "protocol name is not MQTT") }
+    if end - pos < 4 { fail mqtt.Error.new(.Malformed, "CONNECT header too short") }
+    let level = buf[pos].to_u64()
+    let flags = buf[pos + 1].to_u64()
+    pos = pos + 2
+    if level != 4 { fail mqtt.Error.new(.Malformed, "protocol level is not 4 (MQTT 3.1.1)") }
+    if flags % 2 == 1 { fail mqtt.Error.new(.Malformed, "CONNECT reserved flag") }
+    let keep_alive = read_u16(buf, mut pos, end)?
+    let has_will = (flags / 4) % 2 == 1
+    let will_qos = (flags / 8) % 4
+    let will_retain = (flags / 32) % 2 == 1
+    let has_password = (flags / 64) % 2 == 1
+    let has_user = flags >= 128
+    if !has_will && (will_qos != 0 || will_retain) { fail mqtt.Error.new(.Malformed, "will flags without a will") }
+    if has_password && !has_user { fail mqtt.Error.new(.Malformed, "password without user name") }
+    let client_id = read_str(buf, mut pos, end)?
+    let will: Option<Will> = if has_will {
+        let qos = QoS.from_level(will_qos) ?? fail mqtt.Error.new(.Malformed, "will QoS 3")
+        let topic = read_str(buf, mut pos, end)?
+        check_topic(topic)?
+        let payload = read_bin(buf, mut pos, end)?
+        .Some(Will { topic, payload, qos, retain: will_retain })
+    } else { Option<Will>.None }
+    let username: Option<str> = if has_user { .Some(read_str(buf, mut pos, end)?) } else { Option<str>.None }
+    let password: Option<Vec<u8>> = if has_password { .Some(read_bin(buf, mut pos, end)?) } else { Option<Vec<u8>>.None }
+    Connect { client_id, clean_session: (flags / 2) % 2 == 1, keep_alive, username, password, will }
+}
+
+priv fn read_u16(buf: [u8], mut pos: u64, end: u64) -> u64 fails { mqtt.Error } {
+    if end - pos < 2 { fail mqtt.Error.new(.Malformed, "truncated field") }
+    let v = buf[pos].to_u64() * 256 + buf[pos + 1].to_u64()
+    pos = pos + 2
+    v
+}
+
+priv fn read_id(buf: [u8], mut pos: u64, end: u64) -> u64 fails { mqtt.Error } {
+    let id = read_u16(buf, mut pos, end)?
+    if id == 0 { fail mqtt.Error.new(.Malformed, "packet id 0") }
+    id
+}
+
+priv fn read_only_id(buf: [u8], mut pos: u64, end: u64) -> u64 fails { mqtt.Error } {
+    if end - pos != 2 { fail mqtt.Error.new(.Malformed, "acknowledgement length") }
+    read_id(buf, mut pos, end)?
+}
+
+priv fn read_bin(buf: [u8], mut pos: u64, end: u64) -> Vec<u8> fails { mqtt.Error } {
+    let len = read_u16(buf, mut pos, end)?
+    if end - pos < len { fail mqtt.Error.new(.Malformed, "truncated field") }
+    let v: Vec<u8> = buf[pos..(pos + len)].to_vec()
+    pos = pos + len
+    v
+}
+
+priv fn read_str(buf: [u8], mut pos: u64, end: u64) -> str fails { mqtt.Error } {
+    let len = read_u16(buf, mut pos, end)?
+    if end - pos < len { fail mqtt.Error.new(.Malformed, "truncated string") }
+    let r = try std.text.from_utf8_slice(buf[pos..(pos + len)])
+    let s = match move r {
+        .Ok(s) => s,
+        .Err(_) => fail mqtt.Error.new(.InvalidString, "string is not UTF-8"),
+    }
+    pos = pos + len
+    check_text(s)?
+    s
+}

@@ -1,0 +1,4 @@
+broker sessions=2 routed=10001 restored=0 retained=1 cursor=10004
+broker sessions=2 routed=10001 restored=0 retained=1 cursor=10004
+broker sessions=2 routed=10001 restored=0 retained=1 cursor=10004
+broker sessions=4 routed=1000005 restored=2 retained=1 cursor=1000010

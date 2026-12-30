@@ -1,0 +1,4 @@
+nice: setpriority: Operation not permitted
+ok: built sounding.main -> Sounding.app/Contents/MacOS/Sounding
+78980d53bbc9c9f450c1fef2786df95bb1be33ac0d7fbd0e95b7185d1ffc90af  .lab/copy-check/Sounding.app/Contents/MacOS/Sounding
+78980d53bbc9c9f450c1fef2786df95bb1be33ac0d7fbd0e95b7185d1ffc90af  .lab/before/Sounding.app/Contents/MacOS/Sounding

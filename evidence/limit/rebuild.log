@@ -1,0 +1,10 @@
+ok listed=0 picked=3 executed=3 passed=3 failed=0 skipped=0 refused=0
+feed matches
+series matches
+report matches
+timebase matches
+check matches
+follow matches
+unbatched/sounding-sub matches
+Shipped CLI matches
+Recreated event statistics, metadata, wire inputs, schedules and both reference encodings match.

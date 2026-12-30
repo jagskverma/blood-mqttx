@@ -1,0 +1,47 @@
+namespace bench
+pub fn launch(args:Vec<str>,out:str) needs { std.sys.Process } fails { std.sys.IoError,std.sys.Nonzero } {
+ let cmd=std.sys.argv_command(args)
+ cmd.stdout=if out.is_empty() { .Inherit } else { .File{path:out.clone()} }
+ cmd.stderr=.Inherit
+ let _=std.sys.Process.run(cmd)?
+}
+fn trial(name:str,kind:str,mode:str) needs { std.sys.Process,std.sys.Stdio } fails { std.sys.IoError,std.sys.Nonzero } {
+ let args:Vec<str> = ["node","lab/trial.mjs",name.clone(),kind.clone(),"12000","8","10","1000","10000"]
+ if mode=="burst" {args=["node","lab/trial.mjs",name.clone(),kind.clone(),"0","0","10","1000000"]}
+ if mode=="quiet" {args=["node","lab/trial.mjs",name.clone(),kind.clone(),"12000","32","10","10000"]}
+ if mode=="large" { args.push("100000");args.push("1000000") }
+ std.sys.Stdio.eprintln("trial $name")
+ launch(args,"")?
+}
+pub fn audit(name:str,kind:str,large:bool) needs { std.sys.Process } fails { std.sys.IoError,std.sys.Nonzero } {
+ let dir=".lab/$name"
+ let n=if large {"1000000"} else {"10000"}
+ launch([".lab/verify",dir.clone(),n.clone(),"witness"],"evidence/$name-witness.json")?
+ if kind=="x" {
+    for order in ["rowid","createAt,id"] {
+        let file=if order=="rowid" {"insert"} else {"timeline"}
+        launch(["sqlite3","-readonly","$dir/MQTTX-profile/MQTTX.db","select topic,payload,retain,qos from MessageEntity where out=0 order by $order"],"$dir/$file")?
+        launch([".lab/verify",dir.clone(),n.clone(),file.clone()],"evidence/$name-$file.json")?
+    }
+ } else {
+    launch([".lab/verify",dir.clone(),n.clone(),"tape"],"evidence/$name-tape.json")?
+ }
+}
+pub fn main() fails { std.sys.IoError,std.sys.Nonzero } {
+ provide { std.sys.Host } {
+    let args=std.os.args()
+    let label=args[0].clone()
+    let mode=args[1].clone()
+    for c in label.chars() { assert (c>=97 && c<=122) || (c>=48 && c<=57) }
+    let large=mode.ends_with("large")
+    let runs=if large {1u64} else {3u64}
+    for i in 1..=runs {
+        let kinds=if i%2==1 {["x","s"]} else {["s","x"]}
+        for kind in kinds {
+            let name="$label-$i-$kind"
+            if mode.starts_with("audit") { audit(name,kind,large || mode.ends_with("burst"))? }
+            else { trial(name,kind,mode)? }
+        }
+    }
+ }
+}

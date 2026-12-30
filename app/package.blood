@@ -1,0 +1,9 @@
+Package {
+ name: "sounding"
+ entry: "sounding.main"
+ deps: [Dep { name: "mqtt", caps: [] }]
+ ffi: Ffi {
+  symbols: ["*"]
+  macos: Link { frameworks: ["AppKit"] }
+ }
+}

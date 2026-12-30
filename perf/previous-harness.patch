@@ -1,0 +1,94 @@
+--- limit/run.mjs
++++ limit/run.mjs
+@@ -18,8 +18,6 @@
+ delete env.TOKIO_WORKER_THREADS
+ delete env.LIMIT_BATCH
+ delete env.LIMIT_LOCAL
+-delete env.PROBE_MODE
+-delete env.PROBE_INLINE
+ fs.mkdirSync(base)
+ fs.mkdirSync(home)
+ const dest=home+'/session.st'
+@@ -70,41 +68,21 @@
+ async function client(k){
+  const tcp=direct?'28875':'28873',filter=real?'/hfp/#':'plant/#',clientId=live?k:'desk'
+  const trace=k==='trace',path=trace?dest:base+k+'.json'
+- const probe=/^(inline|queue|wide)(serde|reuse|borrow|manual|raw)$/.exec(k)
+- const native=['blood','trace','single','old','plain','oldmeter','newmeter','big'].includes(k)
+- if(k==='old')map[k]='.lab/perf/old/sounding-sub'
+- if(k==='big')map[k]='.lab/perf/big/sounding-sub'
+- if(k==='plain')map[k]='.lab/perf/plain/sounding-sub'
+- if(k==='oldmeter'||k==='newmeter')map[k]='.lab/perf/'+k+'/sounding-sub'
++ const native=['blood','trace','single'].includes(k)
+  const a=native?['127.0.0.1',tcp,filter,'1',clientId,...(trace?['--trace',path]:[])]:
+     ['sub','-h','127.0.0.1','-p',tcp,'-t',filter,'-q','1','-V','3.1.1','-i',clientId,'--output-mode','clean']
+  const mode={...env}
+- if(probe){
+-   map[k]=probe[1]==='wide'?'.lab/perf/large':'.lab/perf/probe'
+-   mode.PROBE_MODE=probe[2]
+-   mode.LIMIT_BATCH=String(total)
+-   if(probe[1]!=='queue')mode.PROBE_INLINE='1'
+- }
+  if(k==='batch'||k==='both')mode.LIMIT_BATCH=String(total)
+  if(k==='local'||k==='both')mode.LIMIT_LOCAL='1'
+  const fd=trace?'ignore':fs.openSync(path,'wx')
+  const r={k,marks:[],command:[map[k],...a],rss:[]}
+  data.clients.push(r)
+- const p=child(map[k],a,{env:mode,stdio:['ignore',fd,'pipe']},s=>{
+-   if(s.startsWith('STAGES ')){
+-      const [,encode_ns,write_ns,writes]=s.split(' ').map(Number)
+-      r.stages={encode_ns,write_ns,writes}
+-   }
+-   if(s)fs.appendFileSync(base+k+'.log',s+'\n')
+- })
++ const p=child(map[k],a,{env:mode,stdio:['ignore',fd,'pipe']},s=>{if(s)fs.appendFileSync(base+k+'.log',s+'\n')})
+  if(!trace)fs.closeSync(fd)
+  p.on('exit',()=>{if(!finished)err='client exited '+k})
+  await until(()=>direct?data.ready:logs.includes(': '+clientId+' 1 '+filter),'subscribe '+k)
+  const marks=base+k+'-marks'
+- // Topic, pipe separator, unescaped payload and newline. MQTT remaining
+- // length uses one octet for the small cases and two on the HSL archive.
+- const plain=k==='plain'||probe?.[2]==='raw'
+- const needed=plain?meta.wire-(real?3:2)*meta.n:trace?meta.trace:meta.bytes
++ const needed=trace?meta.trace:meta.bytes
+  const thresholds=live?JSON.parse(fs.readFileSync(dir+'timed-marks.json')):Array.from({length:rep},(_,i)=>needed*(i+1))
+  fs.writeFileSync(marks,JSON.stringify(thresholds))
+  let ready=false
+@@ -139,7 +117,7 @@
+       await until(()=>logs.includes('witness 0 '),'witness')
+    }
+  }
+- if(!drain)for(const k of live?(kind==='pair'?['old','blood']:['stable','rust','blood']): [kind])await client(k)
++ if(!drain)for(const k of live?['stable','rust','blood']: [kind])await client(k)
+  if(!original){
+     if(!direct)sender=child(root,[drain?'standalone':'mosq',source==='tiny'?'pub':source,repeat],{},input)
+     await until(()=>data.ready,'source')
+@@ -167,7 +145,6 @@
+  }
+  if(broker)data.server1=meter(broker)
+  if(witness)await until(()=>ref.exitCode===0,'witness finished')
+- if(kind.endsWith('meter'))await until(()=>targets[0].r.stages?.writes>0,'stage counters')
+  await sleep(150)
+  if(drain)data.complete=data.drain-data.begin
+  data.loadEnd=loadavg()
+--- limit/audit.mjs
++++ limit/audit.mjs
+@@ -59,10 +59,8 @@
+      const path=base+'home/session.st'
+      execFileSync(d+'check',[d+x.source+'.raw',path,String(x.total)])
+      hashes.trace=digest(path,null,1)
+-   }else if(['plain','queueraw','inlineraw','wideraw'].includes(r.k)){
+-     hashes[r.k]=digest(base+r.k+'.json',witness(x.source),x.rep)
+    }else{
+-     const style=['stable','blood','single','old','oldmeter','newmeter','big'].includes(r.k)?'standard':'rust'
++     const style=['stable','blood','single'].includes(r.k)?'standard':'rust'
+      const reference=['hsl','timed'].includes(x.source)?d+x.source+'-'+style+'.json':
+       '.lab/cli/expected-'+(style==='standard'?'stable':style)+'-'+(x.total/x.rep)+'.json'
+      hashes[r.k]=digest(base+r.k+'.json',reference,x.rep)
+@@ -72,5 +70,5 @@
+  console.log('verified',x.id,x.total)
+ }
+ const follow=ids.some(f=>f.endsWith('-extended.json'))
+-assert.equal(ids.length,process.argv[3]?Number(process.argv[3]):follow?15:76)
++assert.equal(ids.length,follow?15:76)
+ fs.writeFileSync(evidence+prefix+'.verified.json',JSON.stringify(report,null,2)+'\n')

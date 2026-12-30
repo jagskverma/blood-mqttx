@@ -1,0 +1,63 @@
+// Pool raw observations, never percentiles. Check multiplicity, retained
+// snapshots and persisted order before aggregating a lossless result.
+namespace pooled
+fn order(name:str,suffix:str,n:u64,expected:Vec<u64>) -> u64 needs { std.sys.Fs } fails { std.sys.IoError,std.json.Bad } {
+ let bytes=std.sys.Fs.read("evidence/$name-$suffix.json")?
+ let c=std.json.Cursor.new(bytes)
+ for field in ["wrong","missing","extra","replayErrors"] { assert c.field(field)?.as_u64()?==0 }
+ assert c.field("rows")?.as_u64()?==n+expected.len()
+ assert c.field("retained")?.as_u64()?==expected.len()
+ assert c.field("restored")?.decode<Vec<u64>>()?==expected
+ if suffix!="insert" { assert c.field("repeats")?.as_u64()?==n/10000 }
+ c.field("order")?.as_u64()?
+}
+fn series(prefix:str,side:str,n:u64) needs { std.sys.Fs,std.sys.Stdio } fails { std.sys.IoError,std.json.Bad } {
+ let timings=Vec.new<u64>()
+ let filters=Vec.new<u64>()
+ let lag=Vec.new<u64>()
+ let backwards=0u64
+ let rows=0u64
+ let retained=0u64
+ let samples=if prefix=="paced" {1u64} else {3u64}
+ for i in 1..=samples {
+    let name=if side=="" {"$prefix-$i"} else {"$prefix-$i-$side"}
+    let bytes=std.sys.Fs.read("evidence/$name.json")?
+    let c=std.json.Cursor.new(bytes)
+    assert c.field("ok")?.as_bool()? && !c.field("brokerDrops")?.as_bool()?
+    assert c.field("n")?.as_u64()?==n
+    let stages=c.field("stages")?
+    let snapshots=Vec.new<u64>()
+    while true {
+        let .Some(stage)=stages.next_elem()? else {break}
+        assert stage.field("shown")?.as_bool()?
+        let end=stage.field("end")?.as_u64()?
+        if end!=n { snapshots.push(end-(end-1)%10000) }
+        if c.field("rate")?.as_u64()?==0 {
+            assert stage.field("savedMs")?.as_u64()?>0 && stage.field("savedRows")?.as_u64()?==n
+        }
+    }
+    assert order(name,"witness",n,[])?==0
+    if side=="x" {
+        backwards+=order(name,"insert",n,snapshots)?
+        assert order(name,"timeline",n,snapshots)?==0
+    } else {assert order(name,"tape",n,snapshots)?==0}
+    rows+=n
+    retained+=snapshots.len()
+    for value in c.field("display")?.decode<Vec<u64>>()? { timings.push(value) }
+    for value in c.field("filter")?.decode<Vec<u64>>()? { filters.push(value) }
+    for value in c.field("lag")?.decode<Vec<u64>>()? { lag.push(value) }
+ }
+ assert lag.len()==rows/1000 && filters.len()==samples*10
+ let label=if side=="" {prefix.clone()} else {"$prefix-$side"}
+ std.sys.Stdio.write_out("$label,$samples,$rows,$retained,$backwards,${timings.len()},${report.percentile(timings.clone(),50)},${report.percentile(move timings,95)},${filters.len()},${report.percentile(filters.clone(),50)},${report.percentile(move filters,95)},${lag.len()},${report.percentile(lag.clone(),50)},${report.percentile(move lag,95)}\n")?
+}
+pub fn main() fails { std.sys.IoError,std.json.Bad } {
+ provide { std.sys.Host } {
+    std.sys.Stdio.write_out("series,runs,sends,retained,sqlite_reversals,probes,display_p50_ms,display_p95_ms,filters,filter_p50_ms,filter_p95_ms,marks,lag_p50_ms,lag_p95_ms\n")?
+    for name in std.os.args() {
+        let n=if name=="paced" || name=="uncapped" || name.ends_with("-burst") {1000000u64} else {10000u64}
+        if name.ends_with("-burst") || name.ends_with("-quiet") {series(name,"",n)?}
+        else { for side in ["x","s"] {series(name,side,n)?} }
+    }
+ }
+}

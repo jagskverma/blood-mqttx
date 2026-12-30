@@ -1,0 +1,65 @@
+1798572169: mosquitto version 2.0.22 starting
+1798572169: Config loaded from lab/broker.conf.
+1798572169: Opening ipv4 listen socket on port 28873.
+1798572169: mosquitto version 2.0.22 running
+1798572169: New connection from 127.0.0.1:51787 on port 28873.
+1798572169: New client connected from 127.0.0.1:51787 as witness (p2, c1, k60).
+1798572170: New connection from 127.0.0.1:51810 on port 28873.
+1798572170: New client connected from 127.0.0.1:51810 as desk (p2, c1, k60).
+1798572172: New connection from 127.0.0.1:51814 on port 28873.
+1798572172: New client connected from 127.0.0.1:51814 as source (p2, c1, k60).
+1798572172: Client source disconnected.
+1798572172: New connection from 127.0.0.1:51815 on port 28873.
+1798572172: New client connected from 127.0.0.1:51815 as source (p2, c1, k60).
+1798572172: Client source disconnected.
+1798572172: New connection from 127.0.0.1:51816 on port 28873.
+1798572172: New client connected from 127.0.0.1:51816 as source (p2, c1, k60).
+1798572172: Client source disconnected.
+1798572172: New connection from 127.0.0.1:51817 on port 28873.
+1798572172: New client connected from 127.0.0.1:51817 as source (p2, c1, k60).
+1798572172: Client source disconnected.
+1798572172: New connection from 127.0.0.1:51818 on port 28873.
+1798572172: New client connected from 127.0.0.1:51818 as source (p2, c1, k60).
+1798572172: Client source disconnected.
+1798572172: New connection from 127.0.0.1:51819 on port 28873.
+1798572172: New client connected from 127.0.0.1:51819 as source (p2, c1, k60).
+1798572172: Client source disconnected.
+1798572172: New connection from 127.0.0.1:51820 on port 28873.
+1798572172: New client connected from 127.0.0.1:51820 as source (p2, c1, k60).
+1798572172: Client source disconnected.
+1798572172: New connection from 127.0.0.1:51821 on port 28873.
+1798572172: New client connected from 127.0.0.1:51821 as source (p2, c1, k60).
+1798572172: Client source disconnected.
+1798572172: New connection from 127.0.0.1:51822 on port 28873.
+1798572172: New client connected from 127.0.0.1:51822 as source (p2, c1, k60).
+1798572172: Client source disconnected.
+1798572173: New connection from 127.0.0.1:51824 on port 28873.
+1798572173: Client desk already connected, closing old connection.
+1798572173: New client connected from 127.0.0.1:51824 as desk (p2, c1, k60).
+1798572173: Client desk disconnected.
+1798572174: New connection from 127.0.0.1:51827 on port 28873.
+1798572174: New client connected from 127.0.0.1:51827 as desk (p2, c1, k60).
+1798572174: New connection from 127.0.0.1:51828 on port 28873.
+1798572174: New client connected from 127.0.0.1:51828 as source (p2, c1, k60).
+1798572175: Client source disconnected.
+1798572176: New connection from 127.0.0.1:51852 on port 28873.
+1798572176: Client desk already connected, closing old connection.
+1798572176: New client connected from 127.0.0.1:51852 as desk (p2, c1, k60).
+1798572176: Client desk disconnected.
+1798572177: New connection from 127.0.0.1:51857 on port 28873.
+1798572177: New client connected from 127.0.0.1:51857 as desk (p2, c1, k60).
+1798572177: New connection from 127.0.0.1:51858 on port 28873.
+1798572177: New client connected from 127.0.0.1:51858 as source (p2, c1, k60).
+1798572184: Client source disconnected.
+1798572186: New connection from 127.0.0.1:51924 on port 28873.
+1798572186: Client desk already connected, closing old connection.
+1798572186: New client connected from 127.0.0.1:51924 as desk (p2, c1, k60).
+1798572186: Client desk disconnected.
+1798572187: New connection from 127.0.0.1:51947 on port 28873.
+1798572187: New client connected from 127.0.0.1:51947 as desk (p2, c1, k60).
+1798572187: New connection from 127.0.0.1:51960 on port 28873.
+1798572187: New client connected from 127.0.0.1:51960 as source (p2, c1, k60).
+1798572262: Client witness disconnected.
+1798572262: Client source disconnected.
+1798572268: Client desk closed its connection.
+1798572268: mosquitto version 2.0.22 terminating

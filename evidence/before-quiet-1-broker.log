@@ -1,0 +1,110 @@
+1798572880: mosquitto version 2.0.22 starting
+1798572880: Config loaded from lab/broker.conf.
+1798572880: Opening ipv4 listen socket on port 28873.
+1798572880: mosquitto version 2.0.22 running
+1798572880: New connection from 127.0.0.1:56103 on port 28873.
+1798572880: New client connected from 127.0.0.1:56103 as witness (p2, c1, k60).
+1798572880: New connection from 127.0.0.1:56104 on port 28873.
+1798572880: New client connected from 127.0.0.1:56104 as desk (p2, c1, k60).
+1798572881: New connection from 127.0.0.1:56105 on port 28873.
+1798572881: New client connected from 127.0.0.1:56105 as source (p2, c1, k60).
+1798572881: Client source disconnected.
+1798572882: New connection from 127.0.0.1:56107 on port 28873.
+1798572882: New client connected from 127.0.0.1:56107 as source (p2, c1, k60).
+1798572882: Client source disconnected.
+1798572882: New connection from 127.0.0.1:56108 on port 28873.
+1798572882: New client connected from 127.0.0.1:56108 as source (p2, c1, k60).
+1798572882: Client source disconnected.
+1798572882: New connection from 127.0.0.1:56109 on port 28873.
+1798572882: New client connected from 127.0.0.1:56109 as source (p2, c1, k60).
+1798572882: Client source disconnected.
+1798572882: New connection from 127.0.0.1:56110 on port 28873.
+1798572882: New client connected from 127.0.0.1:56110 as source (p2, c1, k60).
+1798572882: Client source disconnected.
+1798572882: New connection from 127.0.0.1:56111 on port 28873.
+1798572882: New client connected from 127.0.0.1:56111 as source (p2, c1, k60).
+1798572882: Client source disconnected.
+1798572882: New connection from 127.0.0.1:56112 on port 28873.
+1798572882: New client connected from 127.0.0.1:56112 as source (p2, c1, k60).
+1798572882: Client source disconnected.
+1798572882: New connection from 127.0.0.1:56113 on port 28873.
+1798572882: New client connected from 127.0.0.1:56113 as source (p2, c1, k60).
+1798572882: Client source disconnected.
+1798572882: New connection from 127.0.0.1:56114 on port 28873.
+1798572882: New client connected from 127.0.0.1:56114 as source (p2, c1, k60).
+1798572882: Client source disconnected.
+1798572882: New connection from 127.0.0.1:56115 on port 28873.
+1798572882: New client connected from 127.0.0.1:56115 as source (p2, c1, k60).
+1798572882: Client source disconnected.
+1798572882: New connection from 127.0.0.1:56116 on port 28873.
+1798572882: New client connected from 127.0.0.1:56116 as source (p2, c1, k60).
+1798572882: Client source disconnected.
+1798572883: New connection from 127.0.0.1:56117 on port 28873.
+1798572883: New client connected from 127.0.0.1:56117 as source (p2, c1, k60).
+1798572883: Client source disconnected.
+1798572883: New connection from 127.0.0.1:56118 on port 28873.
+1798572883: New client connected from 127.0.0.1:56118 as source (p2, c1, k60).
+1798572883: Client source disconnected.
+1798572883: New connection from 127.0.0.1:56119 on port 28873.
+1798572883: New client connected from 127.0.0.1:56119 as source (p2, c1, k60).
+1798572883: Client source disconnected.
+1798572883: New connection from 127.0.0.1:56120 on port 28873.
+1798572883: New client connected from 127.0.0.1:56120 as source (p2, c1, k60).
+1798572883: Client source disconnected.
+1798572883: New connection from 127.0.0.1:56121 on port 28873.
+1798572883: New client connected from 127.0.0.1:56121 as source (p2, c1, k60).
+1798572883: Client source disconnected.
+1798572883: New connection from 127.0.0.1:56122 on port 28873.
+1798572883: New client connected from 127.0.0.1:56122 as source (p2, c1, k60).
+1798572883: Client source disconnected.
+1798572883: New connection from 127.0.0.1:56123 on port 28873.
+1798572883: New client connected from 127.0.0.1:56123 as source (p2, c1, k60).
+1798572883: Client source disconnected.
+1798572883: New connection from 127.0.0.1:56124 on port 28873.
+1798572883: New client connected from 127.0.0.1:56124 as source (p2, c1, k60).
+1798572883: Client source disconnected.
+1798572883: New connection from 127.0.0.1:56125 on port 28873.
+1798572883: New client connected from 127.0.0.1:56125 as source (p2, c1, k60).
+1798572883: Client source disconnected.
+1798572883: New connection from 127.0.0.1:56126 on port 28873.
+1798572883: New client connected from 127.0.0.1:56126 as source (p2, c1, k60).
+1798572883: Client source disconnected.
+1798572884: New connection from 127.0.0.1:56127 on port 28873.
+1798572884: New client connected from 127.0.0.1:56127 as source (p2, c1, k60).
+1798572884: Client source disconnected.
+1798572884: New connection from 127.0.0.1:56128 on port 28873.
+1798572884: New client connected from 127.0.0.1:56128 as source (p2, c1, k60).
+1798572884: Client source disconnected.
+1798572884: New connection from 127.0.0.1:56129 on port 28873.
+1798572884: New client connected from 127.0.0.1:56129 as source (p2, c1, k60).
+1798572884: Client source disconnected.
+1798572884: New connection from 127.0.0.1:56130 on port 28873.
+1798572884: New client connected from 127.0.0.1:56130 as source (p2, c1, k60).
+1798572884: Client source disconnected.
+1798572884: New connection from 127.0.0.1:56132 on port 28873.
+1798572884: New client connected from 127.0.0.1:56132 as source (p2, c1, k60).
+1798572884: Client source disconnected.
+1798572884: New connection from 127.0.0.1:56133 on port 28873.
+1798572884: New client connected from 127.0.0.1:56133 as source (p2, c1, k60).
+1798572884: Client source disconnected.
+1798572884: New connection from 127.0.0.1:56134 on port 28873.
+1798572884: New client connected from 127.0.0.1:56134 as source (p2, c1, k60).
+1798572884: Client source disconnected.
+1798572884: New connection from 127.0.0.1:56136 on port 28873.
+1798572884: New client connected from 127.0.0.1:56136 as source (p2, c1, k60).
+1798572884: Client source disconnected.
+1798572884: New connection from 127.0.0.1:56137 on port 28873.
+1798572884: New client connected from 127.0.0.1:56137 as source (p2, c1, k60).
+1798572884: Client source disconnected.
+1798572884: New connection from 127.0.0.1:56138 on port 28873.
+1798572884: New client connected from 127.0.0.1:56138 as source (p2, c1, k60).
+1798572884: Client source disconnected.
+1798572885: New connection from 127.0.0.1:56139 on port 28873.
+1798572885: New client connected from 127.0.0.1:56139 as source (p2, c1, k60).
+1798572885: Client source disconnected.
+1798572885: New connection from 127.0.0.1:56141 on port 28873.
+1798572885: New client connected from 127.0.0.1:56141 as source (p2, c1, k60).
+1798572886: Client witness disconnected.
+1798572886: Client source disconnected.
+1798572890: Client desk closed its connection.
+1798572890: mosquitto version 2.0.22 terminating

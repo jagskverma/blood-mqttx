@@ -1,0 +1,6 @@
+Package {
+ name: "sounding_sub"
+ entry: "sounding.main"
+ deps: [Dep { name: "mqtt", caps: [] }]
+ ffi: Ffi { symbols: ["*"] }
+}

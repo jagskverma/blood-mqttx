@@ -1,0 +1,513 @@
+[
+  {
+    "id": "gap-0-batch",
+    "n": 10000,
+    "hashes": {
+      "batch": "7eb04ea5c56b92024b73b633da0b90b5f8667af14964de2982251160a5c7dd9d"
+    }
+  },
+  {
+    "id": "gap-0-inlineborrow",
+    "n": 10000,
+    "hashes": {
+      "inlineborrow": "7eb04ea5c56b92024b73b633da0b90b5f8667af14964de2982251160a5c7dd9d"
+    }
+  },
+  {
+    "id": "gap-0-inlinemanual",
+    "n": 10000,
+    "hashes": {
+      "inlinemanual": "7eb04ea5c56b92024b73b633da0b90b5f8667af14964de2982251160a5c7dd9d"
+    }
+  },
+  {
+    "id": "gap-0-inlineraw",
+    "n": 10000,
+    "hashes": {
+      "inlineraw": "795d585fffe90c9448ca1c6257f21b54e11ba9abc4cf31577b1fd3a086c78d1d"
+    }
+  },
+  {
+    "id": "gap-0-inlinereuse",
+    "n": 10000,
+    "hashes": {
+      "inlinereuse": "7eb04ea5c56b92024b73b633da0b90b5f8667af14964de2982251160a5c7dd9d"
+    }
+  },
+  {
+    "id": "gap-0-inlineserde",
+    "n": 10000,
+    "hashes": {
+      "inlineserde": "7eb04ea5c56b92024b73b633da0b90b5f8667af14964de2982251160a5c7dd9d"
+    }
+  },
+  {
+    "id": "gap-0-old",
+    "n": 10000,
+    "hashes": {
+      "old": "afeb17b07452b5fe5a222a03d9d73d1191931698133a01872f69d53cea0a176d"
+    }
+  },
+  {
+    "id": "gap-0-plain",
+    "n": 10000,
+    "hashes": {
+      "plain": "795d585fffe90c9448ca1c6257f21b54e11ba9abc4cf31577b1fd3a086c78d1d"
+    }
+  },
+  {
+    "id": "gap-0-queueborrow",
+    "n": 10000,
+    "hashes": {
+      "queueborrow": "7eb04ea5c56b92024b73b633da0b90b5f8667af14964de2982251160a5c7dd9d"
+    }
+  },
+  {
+    "id": "gap-0-queuemanual",
+    "n": 10000,
+    "hashes": {
+      "queuemanual": "7eb04ea5c56b92024b73b633da0b90b5f8667af14964de2982251160a5c7dd9d"
+    }
+  },
+  {
+    "id": "gap-0-queueraw",
+    "n": 10000,
+    "hashes": {
+      "queueraw": "795d585fffe90c9448ca1c6257f21b54e11ba9abc4cf31577b1fd3a086c78d1d"
+    }
+  },
+  {
+    "id": "gap-0-queuereuse",
+    "n": 10000,
+    "hashes": {
+      "queuereuse": "7eb04ea5c56b92024b73b633da0b90b5f8667af14964de2982251160a5c7dd9d"
+    }
+  },
+  {
+    "id": "gap-0-queueserde",
+    "n": 10000,
+    "hashes": {
+      "queueserde": "7eb04ea5c56b92024b73b633da0b90b5f8667af14964de2982251160a5c7dd9d"
+    }
+  },
+  {
+    "id": "gap-1-batch",
+    "n": 1000000,
+    "hashes": {
+      "batch": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-1-inlineborrow",
+    "n": 1000000,
+    "hashes": {
+      "inlineborrow": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-1-inlinemanual",
+    "n": 1000000,
+    "hashes": {
+      "inlinemanual": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-1-inlineraw",
+    "n": 1000000,
+    "hashes": {
+      "inlineraw": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8"
+    }
+  },
+  {
+    "id": "gap-1-inlinereuse",
+    "n": 1000000,
+    "hashes": {
+      "inlinereuse": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-1-inlineserde",
+    "n": 1000000,
+    "hashes": {
+      "inlineserde": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-1-old",
+    "n": 1000000,
+    "hashes": {
+      "old": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "gap-1-plain",
+    "n": 1000000,
+    "hashes": {
+      "plain": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8"
+    }
+  },
+  {
+    "id": "gap-1-queueborrow",
+    "n": 1000000,
+    "hashes": {
+      "queueborrow": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-1-queuemanual",
+    "n": 1000000,
+    "hashes": {
+      "queuemanual": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-1-queueraw",
+    "n": 1000000,
+    "hashes": {
+      "queueraw": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8"
+    }
+  },
+  {
+    "id": "gap-1-queuereuse",
+    "n": 1000000,
+    "hashes": {
+      "queuereuse": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-1-queueserde",
+    "n": 1000000,
+    "hashes": {
+      "queueserde": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-1-trambatch",
+    "n": 77428,
+    "hashes": {
+      "batch": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "gap-1-traminlineborrow",
+    "n": 77428,
+    "hashes": {
+      "inlineborrow": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "gap-1-traminlinemanual",
+    "n": 77428,
+    "hashes": {
+      "inlinemanual": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "gap-1-traminlineraw",
+    "n": 77428,
+    "hashes": {
+      "inlineraw": "4acfbf714b4a1a6ae6c17a3aa55fd3b4d29bc1fafdf8bd498833161ff46b28fe"
+    }
+  },
+  {
+    "id": "gap-1-traminlinereuse",
+    "n": 77428,
+    "hashes": {
+      "inlinereuse": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "gap-1-traminlineserde",
+    "n": 77428,
+    "hashes": {
+      "inlineserde": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "gap-1-tramplain",
+    "n": 77428,
+    "hashes": {
+      "plain": "4acfbf714b4a1a6ae6c17a3aa55fd3b4d29bc1fafdf8bd498833161ff46b28fe"
+    }
+  },
+  {
+    "id": "gap-2-batch",
+    "n": 1000000,
+    "hashes": {
+      "batch": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-2-inlineborrow",
+    "n": 1000000,
+    "hashes": {
+      "inlineborrow": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-2-inlinemanual",
+    "n": 1000000,
+    "hashes": {
+      "inlinemanual": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-2-inlineraw",
+    "n": 1000000,
+    "hashes": {
+      "inlineraw": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8"
+    }
+  },
+  {
+    "id": "gap-2-inlinereuse",
+    "n": 1000000,
+    "hashes": {
+      "inlinereuse": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-2-inlineserde",
+    "n": 1000000,
+    "hashes": {
+      "inlineserde": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-2-old",
+    "n": 1000000,
+    "hashes": {
+      "old": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "gap-2-plain",
+    "n": 1000000,
+    "hashes": {
+      "plain": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8"
+    }
+  },
+  {
+    "id": "gap-2-queueborrow",
+    "n": 1000000,
+    "hashes": {
+      "queueborrow": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-2-queuemanual",
+    "n": 1000000,
+    "hashes": {
+      "queuemanual": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-2-queueraw",
+    "n": 1000000,
+    "hashes": {
+      "queueraw": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8"
+    }
+  },
+  {
+    "id": "gap-2-queuereuse",
+    "n": 1000000,
+    "hashes": {
+      "queuereuse": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-2-queueserde",
+    "n": 1000000,
+    "hashes": {
+      "queueserde": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-2-trambatch",
+    "n": 77428,
+    "hashes": {
+      "batch": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "gap-2-traminlineborrow",
+    "n": 77428,
+    "hashes": {
+      "inlineborrow": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "gap-2-traminlinemanual",
+    "n": 77428,
+    "hashes": {
+      "inlinemanual": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "gap-2-traminlineraw",
+    "n": 77428,
+    "hashes": {
+      "inlineraw": "4acfbf714b4a1a6ae6c17a3aa55fd3b4d29bc1fafdf8bd498833161ff46b28fe"
+    }
+  },
+  {
+    "id": "gap-2-traminlinereuse",
+    "n": 77428,
+    "hashes": {
+      "inlinereuse": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "gap-2-traminlineserde",
+    "n": 77428,
+    "hashes": {
+      "inlineserde": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "gap-2-tramplain",
+    "n": 77428,
+    "hashes": {
+      "plain": "4acfbf714b4a1a6ae6c17a3aa55fd3b4d29bc1fafdf8bd498833161ff46b28fe"
+    }
+  },
+  {
+    "id": "gap-3-batch",
+    "n": 1000000,
+    "hashes": {
+      "batch": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-3-inlineborrow",
+    "n": 1000000,
+    "hashes": {
+      "inlineborrow": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-3-inlinemanual",
+    "n": 1000000,
+    "hashes": {
+      "inlinemanual": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-3-inlineraw",
+    "n": 1000000,
+    "hashes": {
+      "inlineraw": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8"
+    }
+  },
+  {
+    "id": "gap-3-inlinereuse",
+    "n": 1000000,
+    "hashes": {
+      "inlinereuse": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-3-inlineserde",
+    "n": 1000000,
+    "hashes": {
+      "inlineserde": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-3-old",
+    "n": 1000000,
+    "hashes": {
+      "old": "c36ceea65b54e2cd218d7d91cda49b4fd666741b4f34ac12dcd9e04ac554e089"
+    }
+  },
+  {
+    "id": "gap-3-plain",
+    "n": 1000000,
+    "hashes": {
+      "plain": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8"
+    }
+  },
+  {
+    "id": "gap-3-queueborrow",
+    "n": 1000000,
+    "hashes": {
+      "queueborrow": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-3-queuemanual",
+    "n": 1000000,
+    "hashes": {
+      "queuemanual": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-3-queueraw",
+    "n": 1000000,
+    "hashes": {
+      "queueraw": "4e0f1e15a4026c92f9c093fc7d36c190dd6a2b3ce608052c609e3d40510942c8"
+    }
+  },
+  {
+    "id": "gap-3-queuereuse",
+    "n": 1000000,
+    "hashes": {
+      "queuereuse": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-3-queueserde",
+    "n": 1000000,
+    "hashes": {
+      "queueserde": "6d57a3cc1f36add7b203a6bd8b4d561e961f5853177ac4972f88d98f14f35d65"
+    }
+  },
+  {
+    "id": "gap-3-trambatch",
+    "n": 77428,
+    "hashes": {
+      "batch": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "gap-3-traminlineborrow",
+    "n": 77428,
+    "hashes": {
+      "inlineborrow": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "gap-3-traminlinemanual",
+    "n": 77428,
+    "hashes": {
+      "inlinemanual": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "gap-3-traminlineraw",
+    "n": 77428,
+    "hashes": {
+      "inlineraw": "4acfbf714b4a1a6ae6c17a3aa55fd3b4d29bc1fafdf8bd498833161ff46b28fe"
+    }
+  },
+  {
+    "id": "gap-3-traminlinereuse",
+    "n": 77428,
+    "hashes": {
+      "inlinereuse": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "gap-3-traminlineserde",
+    "n": 77428,
+    "hashes": {
+      "inlineserde": "d358240357b43ccadfe27fb0a808e9c3c822fbc6c263845531f1d74d3214f20a"
+    }
+  },
+  {
+    "id": "gap-3-tramplain",
+    "n": 77428,
+    "hashes": {
+      "plain": "4acfbf714b4a1a6ae6c17a3aa55fd3b4d29bc1fafdf8bd498833161ff46b28fe"
+    }
+  }
+]

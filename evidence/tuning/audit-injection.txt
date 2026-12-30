@@ -1,0 +1,9 @@
+series,runs,sends,retained,sqlite_reversals,probes,display_p50_ms,display_p95_ms,filters,filter_p50_ms,filter_p95_ms,marks,lag_p50_ms,lag_p95_ms
+blood trap: assertion_failed in sounding:pooled.order at app/pool.blood:7
+backtrace:
+  #0 0x100041a40
+  #1 0x10001ef4c
+  #2 0x100020930
+  #3 0x10001de0c
+  #4 main (0x10003f3c4)
+  #5 0x195688d78

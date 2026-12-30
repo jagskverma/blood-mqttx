@@ -1,0 +1,65 @@
+namespace report
+pub fn percentile(move xs:Vec<u64>,p:u64) -> u64 {
+ if xs.is_empty() { return 0 }
+ xs.sort()
+ xs[(xs.len()*p+99)/100-1]
+}
+fn summary(name:str) -> str needs { std.sys.Fs } fails { std.sys.IoError,std.json.Bad } {
+ let bytes=std.sys.Fs.read("evidence/$name.json")?
+ let c=std.json.Cursor.new(bytes)
+ let rss=c.field("rss")?
+ let steady=Vec.new<u64>()
+ let base=Vec.new<u64>()
+ let peak=0u64
+ let main=0u64
+ let helpers=0u64
+ let physIdle=Vec.new<u64>()
+ let physEnd=Vec.new<u64>()
+ let physPeak=0u64
+ let lifetime=0u64
+ let maxServer=0u64
+ while true {
+    let .Some(row)=rss.next_elem()? else {break}
+    let phase=row.index(1)?.as_str()?
+    let a=row.index(2)?.as_u64()?
+    let b=row.index(3)?.as_u64()?
+    maxServer=std.num.max(maxServer,row.index(5)?.as_u64()?)
+    if (try row.index(8)) is .Ok(phys) {
+        let charge=phys.as_u64()?+row.index(9)?.as_u64()?
+        physPeak=std.num.max(physPeak,charge)
+        lifetime=std.num.max(lifetime,row.index(10)?.as_u64()?)
+        if phase=="idle" {physIdle.push(charge)}
+        if phase=="steady" {physEnd.push(charge)}
+    }
+    if phase=="idle" { base.push(a+b) }
+    if phase=="steady" { steady.push(a+b) }
+    if a+b>peak {peak=a+b;main=a;helpers=b}
+ }
+ let display=c.field("display")?.decode<Vec<u64>>()?
+ let filter=c.field("filter")?.decode<Vec<u64>>()?
+ let lag=c.field("lag")?.decode<Vec<u64>>()?
+ let stages=c.field("stages")?
+ let n=0u64
+ let time=0u64
+ let saved=0u64
+ while true {
+    let .Some(stage)=stages.next_elem()? else {break}
+    if stage.field("shown")?.as_bool()? {
+        n+=stage.field("end")?.as_u64()?+1-stage.field("first")?.as_u64()?
+        saved+=stage.opt_u64("savedMs")? ?? 0
+        time+=stage.field("duration")?.as_u64()?
+    }
+ }
+ let stored=if saved>0 {n.to_f64()*1000.0/saved.to_f64()} else {0.0}
+ let startup=c.field("startup")?.as_u64()?
+ let growth=c.field("after")?.as_u64()?.to_i64()-c.field("before")?.as_u64()?.to_i64()
+ let cap=c.field("capture")?.as_u64()?
+ let installed=c.field("installed")?.as_u64()?
+ "$name,$startup,${percentile(move base,50)},${percentile(move steady,50)},$peak,$main,$helpers,$maxServer,$installed,$growth,$cap,${percentile(display.clone(),50)},${percentile(move display,95)},${percentile(filter.clone(),50)},${percentile(move filter,95)},${percentile(lag.clone(),50)},${percentile(move lag,95)},$n,$time,${n.to_f64()*1000.0/std.num.max(1u64,time).to_f64()},${percentile(move physIdle,50)},${percentile(move physEnd,50)},$physPeak,$lifetime,$saved,$stored"
+}
+pub fn main() fails { std.sys.IoError,std.json.Bad } {
+ provide { std.sys.Host } {
+    std.sys.Stdio.write_out("trial,start_ms,idle_KiB,steady_KiB,peak_KiB,main_KiB,helpers_KiB,broker_peak_KiB,installed_B,growth_B,store_B,display_p50_ms,display_p95_ms,filter_p50_ms,filter_p95_ms,lag_p50_ms,lag_p95_ms,active_rows,active_ms,rows_per_s,idle_phys_KiB,steady_phys_KiB,peak_phys_KiB,root_max_phys_KiB,store_ms,store_rows_per_s\n")?
+    for arg in std.os.args() { std.sys.Stdio.write_out("${summary(arg)?}\n")? }
+ }
+}

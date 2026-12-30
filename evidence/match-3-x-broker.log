@@ -1,0 +1,47 @@
+1798570064: mosquitto version 2.0.22 starting
+1798570064: Config loaded from lab/broker.conf.
+1798570064: Opening ipv4 listen socket on port 28873.
+1798570064: mosquitto version 2.0.22 running
+1798570064: New connection from 127.0.0.1:54697 on port 28873.
+1798570064: New client connected from 127.0.0.1:54697 as witness (p2, c1, k60).
+1798570065: New connection from 127.0.0.1:54715 on port 28873.
+1798570065: New client connected from 127.0.0.1:54715 as desk (p2, c1, k60).
+1798570067: New connection from 127.0.0.1:54717 on port 28873.
+1798570067: New client connected from 127.0.0.1:54717 as source (p2, c1, k60).
+1798570067: Client source disconnected.
+1798570067: New connection from 127.0.0.1:54718 on port 28873.
+1798570067: New client connected from 127.0.0.1:54718 as source (p2, c1, k60).
+1798570067: Client source disconnected.
+1798570067: New connection from 127.0.0.1:54719 on port 28873.
+1798570067: New client connected from 127.0.0.1:54719 as source (p2, c1, k60).
+1798570067: Client source disconnected.
+1798570067: New connection from 127.0.0.1:54720 on port 28873.
+1798570067: New client connected from 127.0.0.1:54720 as source (p2, c1, k60).
+1798570067: Client source disconnected.
+1798570067: New connection from 127.0.0.1:54721 on port 28873.
+1798570067: New client connected from 127.0.0.1:54721 as source (p2, c1, k60).
+1798570067: Client source disconnected.
+1798570067: New connection from 127.0.0.1:54722 on port 28873.
+1798570067: New client connected from 127.0.0.1:54722 as source (p2, c1, k60).
+1798570067: Client source disconnected.
+1798570067: New connection from 127.0.0.1:54723 on port 28873.
+1798570067: New client connected from 127.0.0.1:54723 as source (p2, c1, k60).
+1798570067: Client source disconnected.
+1798570067: New connection from 127.0.0.1:54724 on port 28873.
+1798570067: New client connected from 127.0.0.1:54724 as source (p2, c1, k60).
+1798570067: Client source disconnected.
+1798570067: New connection from 127.0.0.1:54725 on port 28873.
+1798570067: New client connected from 127.0.0.1:54725 as source (p2, c1, k60).
+1798570067: Client source disconnected.
+1798570068: New connection from 127.0.0.1:54727 on port 28873.
+1798570068: Client desk already connected, closing old connection.
+1798570068: New client connected from 127.0.0.1:54727 as desk (p2, c1, k60).
+1798570068: Client desk disconnected.
+1798570069: New connection from 127.0.0.1:54728 on port 28873.
+1798570069: New client connected from 127.0.0.1:54728 as desk (p2, c1, k60).
+1798570069: New connection from 127.0.0.1:54729 on port 28873.
+1798570069: New client connected from 127.0.0.1:54729 as source (p2, c1, k60).
+1798570070: Client witness disconnected.
+1798570070: Client source disconnected.
+1798570075: Client desk closed its connection.
+1798570075: mosquitto version 2.0.22 terminating

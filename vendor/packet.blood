@@ -1,0 +1,161 @@
+/// MQTT 3.1.1 packets, topics and topic filters.
+namespace mqtt
+
+/// Delivery guarantee of a message.
+@derive(Copy, Eq, Show)
+pub enum QoS {
+    /// Sent once, may be lost (QoS 0).
+    AtMostOnce
+    /// Retried until acknowledged, may arrive twice (QoS 1).
+    AtLeastOnce
+    /// Arrives exactly once, with a four-packet handshake (QoS 2).
+    ExactlyOnce
+}
+
+/// The QoS number 0, 1 or 2.
+pub fn QoS.level(q: QoS) -> u64 {
+    match q {
+        QoS.AtMostOnce => 0,
+        QoS.AtLeastOnce => 1,
+        QoS.ExactlyOnce => 2,
+    }
+}
+
+/// The QoS for 0, 1 or 2, `.None` for anything else.
+pub fn QoS.from_level(n: u64) -> Option<QoS> {
+    match n {
+        0 => .Some(QoS.AtMostOnce),
+        1 => .Some(QoS.AtLeastOnce),
+        2 => .Some(QoS.ExactlyOnce),
+        _ => Option<QoS>.None,
+    }
+}
+
+/// The lower of two QoS levels.
+pub fn QoS.min(a: QoS, b: QoS) -> QoS {
+    if a.level() <= b.level() { a } else { b }
+}
+
+/// A PUBLISH: an application message on a topic.
+@derive(Eq)
+pub struct Publish {
+    /// The topic name: UTF-8, at least one byte, no `+` or `#`.
+    pub topic: str
+    pub payload: Vec<u8> = []
+    pub qos: QoS = QoS.AtMostOnce
+    /// Ask the broker to keep this as the topic's last message for future subscribers.
+    pub retain: bool = false
+    /// Set on a resend. The client sets it itself.
+    pub dup: bool = false
+    /// Packet identifier, 1..65535 for QoS 1 and 2, 0 for QoS 0. The client assigns it.
+    pub id: u64 = 0
+}
+
+/// The payload as UTF-8 text, with invalid bytes replaced.
+pub fn Publish.text(p: Publish) -> str {
+    std.text.from_utf8_lossy(p.payload)
+}
+
+/// The message the broker publishes for a client that disappears without DISCONNECT.
+@derive(Eq)
+pub struct Will {
+    pub topic: str
+    pub payload: Vec<u8> = []
+    pub qos: QoS = QoS.AtMostOnce
+    pub retain: bool = false
+}
+
+/// A CONNECT packet.
+@derive(Eq)
+pub struct Connect {
+    /// Empty asks the broker to pick one, and needs `clean_session`.
+    pub client_id: str
+    pub clean_session: bool = true
+    /// Seconds of silence before a ping, 0 to turn keep-alive off. At most 65,535.
+    pub keep_alive: u64 = 60
+    pub username: Option<str> = Option<str>.None
+    /// MQTT 3.1.1 sends a password only with a user name.
+    pub password: Option<Vec<u8>> = Option<Vec<u8>>.None
+    pub will: Option<Will> = Option<Will>.None
+}
+
+/// One topic filter in a SUBSCRIBE, with the highest QoS wanted for it.
+@derive(Eq)
+pub struct Subscription {
+    pub filter: str
+    pub qos: QoS = QoS.AtMostOnce
+}
+
+/// Any MQTT 3.1.1 control packet.
+@derive(Eq)
+pub enum Packet {
+    Connect(Connect)
+    /// `code` 0 accepts; 1–5 refuse (see `refusal_text`).
+    ConnAck { session_present: bool, code: u64 }
+    Publish(Publish)
+    PubAck { id: u64 }
+    PubRec { id: u64 }
+    PubRel { id: u64 }
+    PubComp { id: u64 }
+    Subscribe { id: u64, subs: Vec<Subscription> }
+    /// One entry per subscription: the QoS granted, or `.None` where the broker refused it.
+    SubAck { id: u64, granted: Vec<Option<QoS>> }
+    Unsubscribe { id: u64, filters: Vec<str> }
+    UnsubAck { id: u64 }
+    PingReq
+    PingResp
+    Disconnect
+}
+
+/// Checks a topic name for PUBLISH: UTF-8 without U+0000, 1 to 65,535 bytes, no wildcards.
+pub fn check_topic(topic: str) fails { mqtt.Error } {
+    check_text(topic)?
+    if topic.is_empty() { fail mqtt.Error.new(.InvalidTopic, "empty topic") }
+    for i in 0u64..topic.len() {
+        let b = topic.byte(i)
+        if b == 43 || b == 35 { fail mqtt.Error.new(.InvalidTopic, "wildcard in topic name") }
+    }
+}
+
+/// Checks a topic filter for SUBSCRIBE: like a topic name, but `+` may fill a whole level and
+/// `#` may be the whole last level.
+pub fn check_filter(filter: str) fails { mqtt.Error } {
+    check_text(filter)?
+    if filter.is_empty() { fail mqtt.Error.new(.InvalidTopic, "empty filter") }
+    let n = filter.len()
+    for i in 0u64..n {
+        let b = filter.byte(i)
+        let starts_level = i == 0 || filter.byte(i - 1) == 47
+        let ends_level = i + 1 == n || filter.byte(i + 1) == 47
+        if b == 43 && !(starts_level && ends_level) { fail mqtt.Error.new(.InvalidTopic, "`+` must fill a whole level") }
+        if b == 35 && !(starts_level && i + 1 == n) { fail mqtt.Error.new(.InvalidTopic, "`#` must be the whole last level") }
+    }
+}
+
+/// Text that MQTT can carry: at most 65,535 bytes and no U+0000. (`str` is already UTF-8.)
+pub fn check_text(s: str) fails { mqtt.Error } {
+    if s.len() > 65535 { fail mqtt.Error.new(.TooLarge, "string over 65535 bytes") }
+    for i in 0u64..s.len() {
+        if s.byte(i) == 0 { fail mqtt.Error.new(.InvalidString, "U+0000 in string") }
+    }
+}
+
+/// Does `topic` match `filter` (MQTT 3.1.1 §4.7)? `+` matches one level, `#` the rest,
+/// including the parent level itself. Topics starting with `$` are not matched by a filter
+/// that starts with a wildcard. Assumes both were checked.
+pub fn topic_matches(filter: str, topic: str) -> bool {
+    if topic.len() > 0 && topic.byte(0) == 36 && filter.len() > 0 {
+        let f0 = filter.byte(0)
+        if f0 == 43 || f0 == 35 { return false }
+    }
+    let fl = filter.split("/")
+    let tl = topic.split("/")
+    loop (i: u64 = 0) {
+        if i == fl.len() { break i == tl.len() }
+        let f = fl[i]
+        if f == "#" { break true }
+        if i == tl.len() { break false }
+        if f != "+" && f != tl[i] { break false }
+        continue(i + 1)
+    }
+}

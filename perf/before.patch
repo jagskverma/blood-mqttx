@@ -1,0 +1,151 @@
+--- headless/sub.blood
++++ headless/sub.blood
+@@ -1,72 +1,25 @@
+ namespace sounding
+-// Each decimal octet uses a newline, eight spaces, 1–3 digits and a
+-// separator. Fill the indentation once. Trim the last comma and spare tail.
+-fn octets(mut b:std.bytes.Bytes,body:[u8]) {
+- if body.len()==0 {return}
+- let at=b.len()
+- b.resize(at+13*body.len(),32)
+- for byte in body {
+-    b.set(at,10)
+-    at+=9
+-    let x=byte.to_u64()
+-    if x>=100 { b.set(at,(48+x/100).to_u8()); at+=1 }
+-    if x>=10 { b.set(at,(48+x/10%10).to_u8()); at+=1 }
+-    b.set(at,(48+x%10).to_u8())
+-    b.set(at+1,44)
+-    at+=2
+- }
+- b.truncate(at-1)
+-}
+-// Many payloads are already JSON. Escape frequent quotes and backslashes
+-// in one pass, leaving control characters to the standard JSON encoder.
+-fn payloadText(mut b:std.bytes.Bytes,body:[u8]) {
+- if !std.bytes.is_valid_utf8(body) {b.push_str("null");return}
+- if body.len()<32 {std.json.push_str_bytes(mut b,body);return}
+- let start=b.len()
+- let done=false
+- let _=b.write_spare(2+2*body.len(),{mut w =>
+-    w.push(34)
+-    for ch in body {
+-        if ch<32 {return}
+-        if ch==34 || ch==92 { w.push(92) }
+-        w.push(ch)
+-    }
+-    w.push(34)
+-    done=true
+- })
+- if !done {
+-    b.truncate(start)
+-    std.json.push_str_bytes(mut b,body)
+- }
+-}
+-// Append directly to the output block. The stable CLI emits each topic
+-// twice. Keep the escaped bytes and reuse them for the second copy.
++// Same metadata and byte-array detail as the stable MQTTX CLI clean stream.
++// JSON strings are escaped by the Blood standard library.
+ fn jsonPacket(mut b:std.bytes.Bytes,r:Row) {
++ let topic=std.json.encode(r.topic)
++ let body=match try std.text.from_utf8_slice(r.body) {
++    .Ok(s)=>std.json.encode(s),
++    .Err(_)=>"null"
++ }
+  let size=2+r.topic.len()+r.body.len()+if r.qos>0 {2u64} else {0u64}
+- b.push_str("{\n  \"topic\": ")
+- let first=b.len()
+- std.json.push_str(mut b,r.topic)
+- let width=b.len()-first
+- b.push_str(",\n  \"payload\": ")
+- payloadText(mut b,r.body)
+- b.push_str(",\n  \"packet\": {\n    \"cmd\": \"publish\",\n    \"retain\": ")
+- b.push_str(if r.retain {"true"} else {"false"})
+- b.push_str(",\n    \"qos\": ")
+- b.push_u64(r.qos)
+- b.push_str(",\n    \"dup\": ")
+- b.push_str(if r.dup {"true"} else {"false"})
+- b.push_str(",\n    \"length\": ")
+- b.push_u64(size)
+- b.push_str(",\n    \"topic\": ")
+- let second=b.len()
+- b.resize(second+width,0)
+- b.copy_within(second,first,width)
+- if r.qos>0 {
+-    b.push_str(",\n    \"messageId\": ")
+-    b.push_u64(r.id)
++ b.push_str("{\n  \"topic\": $topic,\n  \"payload\": $body,\n  \"packet\": {\n    \"cmd\": \"publish\",\n")
++ b.push_str("    \"retain\": ${r.retain},\n    \"qos\": ${r.qos},\n    \"dup\": ${r.dup},\n    \"length\": $size,\n    \"topic\": $topic,\n")
++ if r.qos>0 { b.push_str("    \"messageId\": ${r.id},\n") }
++ b.push_str("    \"payload\": {\n      \"type\": \"Buffer\",\n      \"data\": [")
++ for i in 0..r.body.len() {
++    if i>0 { b.push_byte(44) }
++    b.push_str("\n        ")
++    let x=r.body[i].to_u64()
++    if x>=100 { b.push_byte((48+x/100).to_u8()) }
++    if x>=10 { b.push_byte((48+x/10%10).to_u8()) }
++    b.push_byte((48+x%10).to_u8())
+  }
+- b.push_str(",\n    \"payload\": {\n      \"type\": \"Buffer\",\n      \"data\": [")
+- octets(mut b,r.body)
+  if !r.body.is_empty() { b.push_str("\n      ") }
+  b.push_str("]\n    }\n  }\n}\n")
+ }
+--- headless/tests.blood
++++ headless/tests.blood
+@@ -35,55 +35,3 @@
+     let _=Mac.shut(log.f)
+  }
+ }
+-test "direct JSON string writer matches reference at escapes and boundaries" {
+- let b=std.bytes.Bytes.new()
+- for n in [0u64,1,31,32,33,1024,65536] {
+-    for ch in 0..=127u64 {
+-        let data=Vec.filled<u8>(n,34)
+-        data.push(ch.to_u8())
+-        data.push(92)
+-        data.push(65)
+-        let s=std.text.from_utf8_slice(data)?
+-        if n>=65536 && ch!=10 && ch!=32 && ch!=92 {continue}
+-        b.clear()
+-        b.push_str("before-")
+-        payloadText(mut b,data)
+-        assert b.to_str()?=="before-${std.json.encode(s)}"
+-    }
+- }
+- let data=Vec.filled<u8>(70,65)
+- data.push(0xc0)
+- data.push(0x80)
+- b.clear()
+- payloadText(mut b,data)
+- assert b.to_str()?=="null"
+-}
+-test "decimal JSON array preserves every octet and prior records" {
+- let b=std.bytes.Bytes.new()
+- let body=Vec.new<u8>()
+- for i in 0..=255u64 {body.push(i.to_u8())}
+- for n in [0u64,1,10,11,100,101,256] {
+-    b.push_str("unchanged")
+-    let pos=b.len()
+-    b.push_byte(91)
+-    octets(mut b,body[0..n])
+-    b.push_byte(93)
+-    assert b.to_str_range(pos-9,pos)?=="unchanged"
+-    let actual=std.json.decode<Vec<u8>>(b.to_str_range(pos,b.len())?)?
+-    assert actual.len()==n
+-    for i in 0..n {assert actual[i]==body[i]}
+- }
+-}
+-test "multi-record JSON preserves long unicode and escaped topics" {
+- let topic="météo/北/\\\"\n/測定"
+- let payload="☀ \"value\" 住民 1234567890 ☃ \\ 😀"
+- let b=std.bytes.Bytes.new()
+- for i in 0..300u64 {
+-    let start=b.len()
+-    jsonPacket(mut b,Row{kind:RX,at:i,topic:topic.clone(),qos:i%3,id:i,body:std.bytes.of_str(payload)})
+-    let root=std.json.Cursor.new(b.view_of()[start..b.len()])
+-    assert root.field("topic")?.as_str()?==topic && root.field("payload")?.as_str()?==payload
+-    assert root.field("packet")?.field("topic")?.as_str()?==topic
+- }
+- assert b.len()>65536
+-}

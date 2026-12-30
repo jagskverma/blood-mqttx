@@ -1,0 +1,97 @@
+Subscribes to one or more topics
+
+Usage: mqttx sub [OPTIONS] --topic <TOPIC>...
+
+Options:
+  -t, --topic <TOPIC>...
+          the message topic
+  -f, --format <TYPE>
+          format the message body, support base64, json, hex, binary, cbor and msgpack [possible values: base64, json, hex, binary, cbor, msgpack]
+      --help
+          display help for command
+      --file-write <PATH>
+          append received payloads to a file
+      --delimiter [<TEXT>]
+          append a separator (default newline, '' for none, bare flag appends 'true')
+      --output-mode <default/clean>
+          use clean for a JSON message stream [default: default] [possible values: default, clean]
+  -v, --verbose
+          turn on verbose mode to display incoming MQTT packets
+  -i, --client-id <ID>
+          the client id
+      --conn-user-properties <USERPROPERTIES>...
+          the connect user properties of MQTT 5.0 (e.g. -Cup "name: mqttx cli")
+      --req-response-info
+          request and display response information (MQTT 5.0)
+  -q, --qos <0/1/2>...
+          the QoS of the message
+      --no_local [<FLAG>...]
+          the no local MQTT 5.0 flag [alias: --no-local] [possible values: true, false]
+      --retain-as-published [<FLAG>...]
+          the retain as published MQTT 5.0 flag [possible values: true, false]
+      --retain-handling <0/1/2>...
+          the retain handling MQTT 5.0
+      --subscription-identifier <NUMBER>...
+          the identifier of the subscription
+      --user-properties <USERPROPERTIES>...
+          the user properties of MQTT 5.0 (e.g. -up "name: mqttx cli")
+  -V, --mqtt-version <5.0/3.1.1/3.1>
+          the MQTT version [default: 5] [possible values: 5, 5.0, 3.1.1, 3.1]
+  -h, --hostname <HOST>
+          the broker host
+  -p, --port <PORT>
+          the broker port
+      --no-clean
+          set the clean session flag to false
+  -u, --username <USER>
+          the username
+  -P, --password <PASS>
+          the password
+  -l, --protocol <PROTO>
+          transport (mqtt or mqtts) [possible values: mqtt, mqtts, ws, wss]
+      --key <PATH>
+          path to the key file
+      --cert <PATH>
+          path to the cert file
+      --ca <PATH>
+          path to the ca certificate
+      --insecure
+          do not verify the server certificate
+      --alpn <PROTO>...
+          set one or multiple ALPN (Application Layer Protocol Negotiation) protocols
+      --reconnect-period <MILLISECONDS>
+          reconnect interval (-rp), 0 disables retries [default: 1000]
+      --maximum-reconnect-times <NUMBER>
+          the maximum reconnect times
+      --session-expiry-interval <SECONDS>
+          the session expiry interval in seconds
+      --receive-maximum <NUMBER>
+          the receive maximum value [alias: --rcv-max]
+      --maximum-packet-size <NUMBER>
+          the maximum packet size the client is willing to accept
+      --topic-alias-maximum <NUMBER>
+          the topic alias maximum value
+      --no-req-problem-info
+          the client requests problem information from the server
+      --will-topic <TOPIC>
+          the will topic
+      --will-message <BODY>
+          the will message
+      --will-qos <0/1/2>
+          the will qos
+      --will-retain
+          send a will retained message
+      --will-delay-interval <SECONDS>
+          the will delay interval in seconds
+      --will-payload-format-indicator
+          will message is UTF-8 encoded character data or not
+      --will-message-expiry-interval <SECONDS>
+          lifetime of the will message in seconds
+      --will-content-type <CONTENTTYPE>
+          description of the will message’s content
+      --will-response-topic <TOPIC>
+          topic name for a response message
+      --will-correlation-data <DATA>
+          correlation data for the response message
+      --will-user-properties <USERPROPERTIES>...
+          the user properties of will message
